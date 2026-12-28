@@ -2,7 +2,7 @@
 // In the player the arrows skip and change the volume, so the controls are reached another way
 import { setupKeyboardNavigationFix } from "@enhanced/preload/ui/keyboardNavFix";
 import { keepTrying, skipStep } from "./page";
-import { closePlayerMenu, controlsHidden, hasSize, inPlayer, openPlayerMenu, playButton, playerBox, showControls, watchPlayer } from "./player";
+import { closePlayerMenu, controlsHidden, hasSize, inPlayer, openPlayerMenu, ownButton, playerBox, showControls, watchPlayer } from "./player";
 import { nearest, type Direction } from "./tvMoves";
 
 const ARROWS: Record<string, Direction> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
@@ -32,7 +32,7 @@ function focus(e: HTMLElement | null | undefined) {
 }
 
 function playPause() {
-    playButton()?.click();
+    ownButton("play")?.click();
     showControls();
 }
 

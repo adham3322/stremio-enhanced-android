@@ -15,6 +15,7 @@ const PICTURES = {
     play: ["M396.097 246.1", "M182.593 93h"],   // and pause
     volume: ["M423.8 441.5", "M236.89 187.01h", "M186.89 188H", "M152.9 188H", "M121.89 188.9h"],
     cast: ["M91.54 104c-26.29"],
+    next: ["M120.89 119.2v278.5"],
 };
 const SELECTORS = Object.entries(PICTURES).map(([name, starts]) => [name, starts.map((d) => `path[d^="${d}"]`).join()]);
 function nameButtons(box: HTMLElement) {
@@ -23,7 +24,7 @@ function nameButtons(box: HTMLElement) {
         if ((button.dataset.enhanced ?? "") !== name) button.dataset.enhanced = name;
     }
 }
-export const playButton = () => playerBox()?.querySelector<HTMLElement>('[data-enhanced="play"]') ?? null;
+export const ownButton = (name: keyof typeof PICTURES) => playerBox()?.querySelector<HTMLElement>(`[data-enhanced="${name}"]`) ?? null;
 
 /** Says when the player comes up or goes away (null), and when something in it changes. */
 export function watchPlayer(opened: (box: HTMLElement | null) => void, changed: (changes: MutationRecord[]) => void): void {

@@ -28,7 +28,7 @@ mpv uses the phone's hardware decoder and falls back to software by itself. If a
 
 When the connection drops, mpv gives up on the file. The app then opens it again where it was, as soon as the phone has a network again. If the phone is online and the stream still can't be reached, it tries for about a minute. Switching between Wi-Fi and mobile data works the same way.
 
-Stremio's player expects a mouse, where a click pauses and a double click goes full screen. On phones and tablets the app handles touches on the picture itself (`web/src/touch.ts`) and passes them on as what Stremio understands: its own play button, its arrow keys for skipping (also from the two buttons beside play), and a held mouse button for double speed. While the controls are hidden, a tap only brings them up, wherever it lands.
+Stremio's player expects a mouse, where a click pauses and a double click goes full screen. On phones and tablets the app handles touches on the picture itself (`web/src/touch.ts`) and passes them on as what Stremio understands: its own play button, its arrow keys for skipping (also from the two buttons beside play), and a held mouse button for double speed. The large play button in the middle and the next episode in the top right corner press Stremio's own, which are hidden in the bottom bar. While the controls are hidden, a tap only brings them up, wherever it lands.
 
 On a TV, the app moves the focus with the arrows itself (`web/src/tv.ts`). It turns a game controller into a remote before the page sees it (`MainActivity.kt`); on phones and tablets, controllers go to Stremio's own support for them. [Controllers](controllers.md) lists the buttons.
 

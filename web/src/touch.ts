@@ -1,7 +1,7 @@
 // Stremio's player is made for a mouse: a click pauses, and two go full screen. For a finger it works like other phone players:
 // a tap shows or hides the controls, two on a side skip, and holding speeds up
 import { skipStep } from "./page";
-import { closePlayerMenu, controlsHidden, hasSize, hideControls, inPlayer, mouse, openPlayerMenu, playButton, playerBox, showControls, watchPlayer } from "./player";
+import { closePlayerMenu, controlsHidden, hasSize, hideControls, inPlayer, mouse, openPlayerMenu, ownButton, playerBox, showControls, watchPlayer } from "./player";
 
 // while it loads after a skip, another layer lies over it
 const VIDEO = '[class*="video-container"], [class*="buffering-layer"]';
@@ -119,8 +119,8 @@ function setupGestures() {
     const byFinger = (e: Event) => (e as PointerEvent).pointerType === "touch";
     // on the document: a plugin that swallows a tap does so on the window, before us
     document.addEventListener("click", (e) => {
-        // the first tap can land on a middle button that it brought up itself
-        if (!byFinger(e) || !inPlayer() || !(e.target as Element).closest?.(blind ? VIDEO + ", .enhanced-middle" : VIDEO)) return;
+        // the first tap can land on a button of ours that it brought up itself
+        if (!byFinger(e) || !inPlayer() || !(e.target as Element).closest?.(blind ? VIDEO + ", .enhanced-over" : VIDEO)) return;
         e.stopPropagation();
         lastTap = e.timeStamp;
         onTap(e);
@@ -165,7 +165,7 @@ function showCurrent() {
 function makeButton(id: string, press: () => void) {
     const button = document.createElement("div");
     button.id = id;
-    button.className = "enhanced-middle";
+    button.className = "enhanced-over";
     button.setAttribute("role", "button");
     button.addEventListener("click", (e) => { e.stopPropagation(); press(); });
     return button;
@@ -176,11 +176,22 @@ const skipIcon = (side: number) => '<svg viewBox="0 0 24 24" fill="none" stroke=
     + `<path${side > 0 ? "" : ' transform="matrix(-1 0 0 1 24 0)"'} d="M12 4.5a8.5 8.5 0 1 0 8.5 8.5M12 4.5h4M13.5 1.5l3 3-3 3"/>`
     + `<text x="12" y="15.6" text-anchor="middle" fill="currentColor" stroke="none" style="font-size: 7px; font-weight: 600">${step}</text></svg>`;
 
-/** Play and two skip buttons in the middle, shown with the controls, as in Stremio's own Android app. They press Stremio's own. */
+/** Looks like Stremio's own button, which it presses. */
+function copy(button: HTMLElement, own: HTMLElement | null) {
+    const icon = own?.querySelector("svg");
+    if (!icon || !own) return;
+    if (button.title !== own.title) button.title = own.title;
+    if (button.innerHTML !== icon.outerHTML) button.innerHTML = icon.outerHTML;
+    // a plugin may grey it out, as StremioSync does when only the host can pause
+    button.style.setProperty("--own-opacity", getComputedStyle(own).opacity);
+}
+
+/** Play and two skip buttons in the middle, and the next episode in the corner, far from where thumbs rest. */
 function setupButtons() {
-    const button = makeButton("enhanced-play", () => playButton()?.click());
+    const play = makeButton("enhanced-play", () => ownButton("play")?.click());
+    const next = makeButton("enhanced-next", () => ownButton("next")?.click());
     const skips = [-1, 1].map((side) => makeButton(side < 0 ? "enhanced-back" : "enhanced-on", () => skip(side)));
-    const all = [button, ...skips];
+    const all = [play, ...skips, next];
 
     let wereHidden = false;
     const update = () => {
@@ -189,19 +200,17 @@ function setupButtons() {
         const hidden = controlsHidden();
         if (wereHidden && !hidden) shownAt = performance.now();
         wereHidden = hidden;
-        const own = playButton(), icon = own?.querySelector("svg");
+        const own = ownButton("play"), ownNext = ownButton("next");
         const shows = (layers: string) => [...box.querySelectorAll(layers)].some(hasSize);
         box.querySelectorAll('[class*="menu-layer"]:not([class*="next-video-popup"])').forEach(addClose);
         showCurrent();
-        const covered = !own || !!openPlayerMenu() || shows('[class*="error-layer"], [class*="next-video-popup"]');
-        button.classList.toggle("away", covered || own.classList.contains("disabled") || shows('[class*="buffering-layer"]'));
+        const menu = !!openPlayerMenu(), covered = !own || menu || shows('[class*="error-layer"], [class*="next-video-popup"]');
+        play.classList.toggle("away", covered || own.classList.contains("disabled") || shows('[class*="buffering-layer"]'));
         // these stay while it loads: the next tap would miss them
         for (const b of skips) b.classList.toggle("away", covered || !canSkip());
-        if (!icon || !own) return;
-        if (button.title !== own.title) button.title = own.title;
-        if (button.innerHTML !== icon.outerHTML) button.innerHTML = icon.outerHTML;
-        // a plugin may grey out Stremio's own, as StremioSync does when only the host can pause
-        button.style.setProperty("--own-opacity", getComputedStyle(own).opacity);
+        next.classList.toggle("away", !ownNext || menu);
+        copy(play, own);
+        copy(next, ownNext);
     };
     const drawSkips = () => skips.forEach((b, i) => { b.innerHTML = skipIcon(i ? 1 : -1); b.setAttribute("aria-label", `${i ? "+" : "-"}${step} s`); });
     const styles = new MutationObserver(update);
