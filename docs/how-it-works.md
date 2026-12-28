@@ -16,6 +16,8 @@ So plugins find the same `StremioEnhancedAPI`, the same settings page and the sa
 
 The page comes straight from `web.stremio.com`, so it's always the newest. Stremio also publishes each version's files on [GitHub](https://github.com/Stremio/stremio-web/releases). When you pick a version in Settings, Updates (under Stremio Enhanced), the app downloads those files, checks them against the SHA-256 GitHub lists, and answers the page's requests with them (`PageVersions.kt`). The address stays the same, so your sign-in, settings and plugins do too.
 
+The app hooks into that page by the names in its code: parts of class names, and the pictures on the player's buttons. A Stremio update can change them. `npm run names` in `web/` looks up every one of them in the page Stremio serves now and lists what's missing, and a weekly check on GitHub does the same.
+
 Versions before 6.1.3 aren't offered: they can't read what newer ones have saved. The same can happen again with a later Stremio update. If a version doesn't come up within half a minute, the app goes back to the newest and tells you.
 
 ## Playback
@@ -27,6 +29,8 @@ mpv uses the phone's hardware decoder and falls back to software by itself. If a
 When the connection drops, mpv gives up on the file. The app then opens it again where it was, as soon as the phone has a network again. If the phone is online and the stream still can't be reached, it tries for about a minute. Switching between Wi-Fi and mobile data works the same way.
 
 Stremio's player expects a mouse, where a click pauses and a double click goes full screen. On phones and tablets the app handles touches on the picture itself (`web/src/touch.ts`) and passes them on as what Stremio understands: its own play button, its arrow keys for skipping (also from the two buttons beside play), and a held mouse button for double speed.
+
+In picture-in-picture, the page hides everything but the film and its subtitles, and Android puts its own buttons on the small window. From Android 15, the controls are gone before the film starts to shrink; older versions only say so afterwards.
 
 Pausing from outside the page (lock screen, headset, picture-in-picture, unplugged headphones, a call) goes through Stremio's own controls, so plugins such as StremioSync see it.
 

@@ -5,7 +5,8 @@
   "scripts": {
     "build": "node build.mjs",
     "check": "tsc --noEmit",
-    "test": "node --test test/"
+    "test": "node --test test/",
+    "names": "node names.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
