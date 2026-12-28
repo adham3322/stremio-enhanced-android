@@ -128,8 +128,13 @@ export function setupMpv() {
     for (const name of ALWAYS) tell("mpv.observe", name);
     on("mpv", onMpv);
     on("link", (url: string) => { if (appReady) emit("open-media", url); else pendingLink = url; });
-    // headset buttons and other apps taking the sound
-    on("media", (d: { paused: boolean }) => { if (playing) setProperty("pause", d.paused); });
+    // headset buttons, unplugged headphones and other apps taking the sound: through Stremio's own controls, so plugins see it too
+    on("media", (d: { paused: boolean; unplugged?: boolean }) => {
+        if (!playing) return;
+        emit("media.status", { paused: d.paused });
+        // a plugin may refuse the pause, as in a room that follows its host: silent then, rather than out loud
+        if (d.unplugged) setTimeout(() => { if (playing && cache.get("pause") === false) setProperty("mute", true); }, 700);
+    });
     on("visible", (d: { visible: boolean }) => {
         visible = d.visible;
         emit("win-state-changed", { state: visible ? 8 : 9 });

@@ -50,7 +50,8 @@ android {
             buildConfigField("boolean", "PAGE_DEBUGGING", "true")
         }
         release {
-            // -PpageDebugging: the release build, but its page can be driven by tests. Never for publishing.
+            // -PpageDebugging: the release build, but its page can be driven by tests, and it installs beside the real app. Never for publishing.
+            if (providers.gradleProperty("pageDebugging").isPresent) applicationIdSuffix = ".test"
             buildConfigField("boolean", "PAGE_DEBUGGING", "${providers.gradleProperty("pageDebugging").isPresent}")
             isMinifyEnabled = true
             isShrinkResources = true

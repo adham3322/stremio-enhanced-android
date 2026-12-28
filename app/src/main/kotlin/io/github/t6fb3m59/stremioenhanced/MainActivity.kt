@@ -3,7 +3,10 @@ package io.github.t6fb3m59.stremioenhanced
 import android.annotation.SuppressLint
 import android.app.PictureInPictureParams
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -44,6 +47,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -122,6 +126,7 @@ class MainActivity : ComponentActivity() {
         bridge = WebBridge(web, files, ::onPage)
         server = ServerControl(this) { bridge.event("server", it) }
         session = createSession()
+        ContextCompat.registerReceiver(this, unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED)
         ready = true
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -195,7 +200,7 @@ class MainActivity : ComponentActivity() {
             "fs.write" -> { files.write(a.getString(0), a.getString(1)); bridge.refresh() }
             "fs.delete" -> { files.delete(a.getString(0)); bridge.refresh() }
             "mpv.command" -> player.command(a.getJSONArray(0).let { l -> Array(l.length(), l::getString) })
-            "mpv.set" -> player.set(a.getString(0), a.getString(1))
+            "mpv.set" -> if (!(held && a.getString(0) == "pause" && a.getString(1) == "no")) player.set(a.getString(0), a.getString(1))
             "mpv.observe" -> player.observe(a.getString(0))
             "mpv.reset" -> { player.reset(); active = false; updatePlayback() }
             "http.fetch" -> return http.fetch(a.getJSONObject(0), reply::send)
@@ -230,7 +235,13 @@ class MainActivity : ComponentActivity() {
         if (e.getString("type") == "prop" && e.getString("name") == "pause") updatePlayback()
     }
 
-    private fun setPaused(paused: Boolean) = bridge.event("media", JSONObject().put("paused", paused))
+    private fun setPaused(paused: Boolean, unplugged: Boolean = false) = bridge.event("media", JSONObject().put("paused", paused).put("unplugged", unplugged))
+
+    // headphones unplugged: don't go on out loud
+    private val unplugged = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) { if (active && !player.paused) setPaused(true, unplugged = true) }
+    }
+    private var held = false   // left the app with background sound off: nothing in the page may start it again
 
     private var hasFocus = false
     private fun updatePlayback() {
@@ -299,11 +310,12 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         if (!ready) return
-        if (active && !player.paused && !background) { player.pause() }
+        if (!background) { held = true; if (active && !player.paused) player.pause() }
         bridge.event("visible", JSONObject().put("visible", false))
     }
     override fun onStart() {
         super.onStart()
+        held = false
         if (!ready) return
         PlaybackService.stop(this)
         bridge.event("visible", JSONObject().put("visible", true))
@@ -311,6 +323,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         if (!ready) return
+        unregisterReceiver(unplugged)
         PlaybackService.stop(this)
         audio.abandonAudioFocusRequest(focus)
         server.stop()
