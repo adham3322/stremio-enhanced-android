@@ -50,9 +50,9 @@ class WebBridge(private val web: WebView, private val files: AppFiles, private v
 
     /** Hands the page its code and files for the next load. */
     fun refresh() {
-        val boot = JSONObject().put("files", JSONObject(files.readAll()))
-            .put("app", JSONObject().put("version", BuildConfig.VERSION_NAME).put("server", ServerControl.ADDRESS).put("tests", BuildConfig.PAGE_DEBUGGING)
-                .put("device", device()))
+        val app = JSONObject().put("version", BuildConfig.VERSION_NAME).put("server", ServerControl.ADDRESS)
+            .put("tests", BuildConfig.PAGE_DEBUGGING).put("device", device())
+        val boot = JSONObject().put("files", JSONObject(files.readAll())).put("app", app)
         script?.remove()
         script = WebViewCompat.addDocumentStartJavaScript(web, "window.__enhancedBoot=$boot;\n$code", ORIGINS)
     }
@@ -73,6 +73,7 @@ class WebBridge(private val web: WebView, private val files: AppFiles, private v
         private const val TAG = "WebBridge"
         private val KEPT = setOf("server")
         val ORIGINS = setOf("https://web.stremio.com")
-        val supported get() = WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
+        val supported get() = listOf(WebViewFeature.WEB_MESSAGE_LISTENER, WebViewFeature.DOCUMENT_START_SCRIPT)
+            .all(WebViewFeature::isFeatureSupported)
     }
 }

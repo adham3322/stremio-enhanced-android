@@ -1,4 +1,5 @@
 // Stremio's player and its menus, as seen from outside
+export const hasSize = (e: Element) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
 export const inPlayer = () => location.hash.startsWith("#/player");
 export const playerBox = () => document.querySelector<HTMLElement>('[class*="player-container"]');
 
@@ -22,7 +23,7 @@ const LAYERS = '[class*="modal-container"], [class*="nav-menu-container-"], [cla
 
 /** A dialog or menu outside the player. All of them close on Escape. */
 export function closeLayer(): boolean {
-    if (![...document.querySelectorAll(LAYERS)].some((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; })) return false;
+    if (![...document.querySelectorAll(LAYERS)].some(hasSize)) return false;
     (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }));
     return true;
 }

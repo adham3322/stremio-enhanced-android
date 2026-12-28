@@ -32,18 +32,26 @@ export async function useOwnServer(core: any): Promise<string> {
 }
 
 // no "server is not available" while it's off on purpose
-export const expectedAway = (state: string, address: string) => address.startsWith(boot.app.server) && ["off", "downloading", "starting"].includes(state);
+const AWAY = ["off", "downloading", "starting"];
+export const expectedAway = (state: string, address: string) => address.startsWith(boot.app.server) && AWAY.includes(state);
 
 export function setupCore() {
     let core: any, onEvent: any;
     let state = "", address = "";
     const show = () => document.documentElement?.classList.toggle("enhanced-server-away", expectedAway(state, address));
-    const check = () => { if (core) useOwnServer(core).then((a) => { address = a; show(); }).catch((e) => console.warn(`[Android] server address: ${e.message}`)); };
+    const check = () => {
+        if (!core) return;
+        useOwnServer(core).then((a) => { address = a; show(); }).catch((e) => console.warn(`[Android] server address: ${e.message}`));
+    };
     on("server", (s) => { state = s.state; show(); });
     call("server.status").then((s) => { state ||= s.state; show(); }, () => {});
-    Object.defineProperty(window, "core", { configurable: true, enumerable: true, get: () => core, set: (v) => { core = keepServerAddress(v); check(); } });
+    Object.defineProperty(window, "core", {
+        configurable: true, enumerable: true, get: () => core,
+        set: (v) => { core = keepServerAddress(v); check(); },
+    });
     // signing out brings the usual address back
-    Object.defineProperty(window, "onCoreEvent", { configurable: true, enumerable: true, get: () => onEvent, set: (v) => {
-        onEvent = typeof v !== "function" ? v : (e: any) => { v(e); if (e?.name === "NewState" && e.args?.includes?.("ctx")) check(); };
-    } });
+    Object.defineProperty(window, "onCoreEvent", {
+        configurable: true, enumerable: true, get: () => onEvent,
+        set: (v) => { onEvent = typeof v !== "function" ? v : (e: any) => { v(e); if (e?.name === "NewState" && e.args?.includes?.("ctx")) check(); }; },
+    });
 }

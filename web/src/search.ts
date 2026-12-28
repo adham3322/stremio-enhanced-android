@@ -36,10 +36,15 @@ async function learnWord() {
 export function setupSearch() {
     // runs after the layout and before anything is drawn, so the change is never seen
     const sizes = new ResizeObserver((all) => all.forEach((e) => fit(e.target as HTMLElement)));
-    const find = () => document.querySelectorAll<HTMLElement>(BOX).forEach((el) => { if (!fullOf.has(el)) { fullOf.set(el, text(el)); sizes.observe(el); } });
+    const boxes = () => document.querySelectorAll<HTMLElement>(BOX);
+    const find = () => boxes().forEach((el) => {
+        if (fullOf.has(el)) return;
+        fullOf.set(el, text(el));
+        sizes.observe(el);
+    });
     new MutationObserver(find).observe(document.getElementById("app") ?? document.body, { childList: true, subtree: true });
     find();
-    const learn = () => learnWord().then(() => document.querySelectorAll<HTMLElement>(BOX).forEach(fit), (e) => console.warn(`[Android] search word: ${e.message}`));
+    const learn = () => learnWord().then(() => boxes().forEach(fit), (e) => console.warn(`[Android] search word: ${e.message}`));
     window.addEventListener("hashchange", learn);
     void learn();
 }

@@ -1,17 +1,19 @@
 // A TV has a remote: its arrows move the focus, as the arrow keys do in Stremio Enhanced on desktop.
 // In the player the arrows skip and change the volume, so the controls are reached another way
 import { setupKeyboardNavigationFix } from "@enhanced/preload/ui/keyboardNavFix";
-import { closePlayerMenu, inPlayer, openPlayerMenu, playerBox } from "./player";
+import { closePlayerMenu, hasSize, inPlayer, openPlayerMenu, playerBox } from "./player";
 import { nearest, type Direction } from "./tvMoves";
 
 const ARROWS: Record<string, Direction> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
-const BUTTONS = '[class*="control-bar-button-"], [class*="horizontal-nav-bar"] [class*="back-button"], [class*="side-drawer-button-layer"], #stremiosync-dock';
+const BUTTONS = '[class*="control-bar-button-"], [class*="horizontal-nav-bar"] [class*="back-button"], '
+    + '[class*="side-drawer-button-layer"], #stremiosync-dock';
+const CHOICES = '[class*="button-container"], button, input, select, [role="button"], a[href]';
 const REST = 6000;   // the controls go away when you leave them alone
 
-const shown = (e: HTMLElement) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !/(^|\s)disabled(\s|$)/.test(e.className) && getComputedStyle(e).visibility !== "hidden"; };
+const shown = (e: HTMLElement) => hasSize(e) && !e.classList.contains("disabled") && getComputedStyle(e).visibility !== "hidden";
 const onScreen = (e: HTMLElement) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 40; };
 const buttons = () => [...playerBox()?.querySelectorAll<HTMLElement>(BUTTONS) ?? []].filter(shown);
-const choices = (menu: Element) => [...menu.querySelectorAll<HTMLElement>('[class*="button-container"], button, input, select, [role="button"], a[href]')].filter(shown);
+const choices = (menu: Element) => [...menu.querySelectorAll<HTMLElement>(CHOICES)].filter(shown);
 
 let lastKey = 0;
 let opener: HTMLElement | null = null;   // the button a menu was opened with
@@ -58,7 +60,13 @@ function onPlayerKey(key: string): boolean {
     }
     if (inControls()) {
         const now = focused()!;
-        if (key === "Enter") { opener = now; now.click(); setTimeout(() => { const m = openPlayerMenu(); if (m) onPlayerKey("ArrowDown"); }, 150); return true; }
+        if (key === "Enter") {
+            opener = now;
+            now.click();
+            // into the menu, if it opened one
+            setTimeout(() => { if (openPlayerMenu()) onPlayerKey("ArrowDown"); }, 150);
+            return true;
+        }
         if (!dir) return false;
         const next = nearest(now, buttons(), dir);
         if (next) focus(next); else if (dir === "up" || dir === "down") now.blur();
@@ -66,26 +74,37 @@ function onPlayerKey(key: string): boolean {
     }
     if (key === "Enter") { playPause(); return true; }
     if (dir === "left" || dir === "right") { void skip(dir === "left" ? -1 : 1); return true; }
-    if (dir === "up" || dir === "down") { wake(); setTimeout(() => focus(buttons().find((e) => /control-bar-button-/.test(e.className))), 60); return true; }
+    if (dir === "up" || dir === "down") {
+        wake();
+        setTimeout(() => focus(buttons().find((e) => /control-bar-button-/.test(e.className))), 60);
+        return true;
+    }
     return false;
 }
 
-/** After a dialog closes: where it was opened from. */
-let before: HTMLElement | null = null;
-export const refocus = () => setTimeout(() => { if (before?.isConnected && (!focused() || focused() === document.body)) focus(before); }, 100);
+let before: HTMLElement | null = null;   // where a dialog was opened from
+export const refocus = () => setTimeout(() => {
+    if (before?.isConnected && (!focused() || focused() === document.body)) focus(before);
+}, 100);
 
 /** Back in the player: first the menu, then the controls. */
 export function backInPlayer(): boolean {
     lastKey = Date.now();
-    if (closePlayerMenu()) { const b = opener; opener = null; setTimeout(() => focus(b?.isConnected ? b : null), 60); return true; }
+    if (closePlayerMenu()) {
+        const button = opener;
+        opener = null;
+        setTimeout(() => focus(button?.isConnected ? button : null), 60);
+        return true;
+    }
     if (!inControls()) return false;
     focused()!.blur();
     return true;
 }
 
 // start on the first poster, episode or stream, or where you were
-const PLACES = ['[class*="play-button-"]', '[class*="stream-"][class*="label-container-"]', '[class*="video-"][class*="label-container-"]', '[class*="meta-item-link-"]',
-    '[class*="addon-container-"]', '[class*="account-row-"]', '[class*="content"] a[class*="button-container"]:not([class*="nav-"], [class*="pill-"], [class*="imdb-"])'];
+const PLACES = ['[class*="play-button-"]', '[class*="stream-"][class*="label-container-"]', '[class*="video-"][class*="label-container-"]',
+    '[class*="meta-item-link-"]', '[class*="addon-container-"]', '[class*="account-row-"]',
+    '[class*="content"] a[class*="button-container"]:not([class*="nav-"], [class*="pill-"], [class*="imdb-"])'];
 const seen = new Map<string, HTMLElement>();
 let looking: ReturnType<typeof setInterval> | undefined;
 function startSomewhere() {
@@ -103,7 +122,8 @@ function startSomewhere() {
 
 // OK opens the keyboard, not just moving onto a text field
 type Field = HTMLInputElement | HTMLTextAreaElement;
-const isField = (e: unknown): e is Field => e instanceof HTMLTextAreaElement || (e instanceof HTMLInputElement && !/^(checkbox|radio|range|button|submit|file|color)$/.test(e.type));
+const NOT_TEXT = /^(checkbox|radio|range|button|submit|file|color)$/;
+const isField = (e: unknown): e is Field => e instanceof HTMLTextAreaElement || (e instanceof HTMLInputElement && !NOT_TEXT.test(e.type));
 let writing: Field | null = null, pressedOk = 0;
 const watched = new WeakSet<ShadowRoot>();
 function setupFields(root: Document | ShadowRoot = document) {
@@ -115,7 +135,10 @@ function setupFields(root: Document | ShadowRoot = document) {
         if (Date.now() - pressedOk < 1500) { writing = f; return; }
         f.inputMode = "none";
     }, true);
-    root.addEventListener("focusout", (e) => { const f = e.composedPath()[0]; if (f === writing) writing = null; else if (isField(f)) f.removeAttribute("inputmode"); }, true);
+    root.addEventListener("focusout", (e) => {
+        const f = e.composedPath()[0];
+        if (f === writing) writing = null; else if (isField(f)) f.removeAttribute("inputmode");
+    }, true);
 }
 /** OK on a field that isn't being written in. */
 function write(f: Field) {

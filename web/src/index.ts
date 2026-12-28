@@ -42,7 +42,12 @@ function start() {
     setupMpvPlaybackState();
     exposePipBridge();
     if (boot.app.device === "tv") setupTvKeys();
-    document.addEventListener("DOMContentLoaded", () => { document.documentElement.classList.add("enhanced-android", "enhanced-device-" + boot.app.device); if (boot.app.device === "tv") setupTv(); setupLogo(); setupTransparencyBridge(); }, { once: true });
+    document.addEventListener("DOMContentLoaded", () => {
+        document.documentElement.classList.add("enhanced-android", `enhanced-device-${boot.app.device}`);
+        if (boot.app.device === "tv") setupTv();
+        setupLogo();
+        setupTransparencyBridge();
+    }, { once: true });
 
     // upstream follows the address through hashchange, which history calls don't fire
     void webFrame.executeJavaScript(`

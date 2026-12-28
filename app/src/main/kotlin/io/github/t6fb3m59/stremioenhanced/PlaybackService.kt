@@ -23,7 +23,8 @@ class PlaybackService : Service() {
         val style = Notification.MediaStyle().apply { session?.let(::setMediaSession) }
         val notification = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.notification)
             .setContentTitle(title.ifEmpty { getString(R.string.app_name) }).setContentIntent(open).setStyle(style).setOngoing(true).build()
-        if (Build.VERSION.SDK_INT >= 29) startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK) else startForeground(1, notification)
+        if (Build.VERSION.SDK_INT >= 29) startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+        else startForeground(1, notification)
         if (wanted) foreground = true else stopSelf()
         return START_NOT_STICKY
     }

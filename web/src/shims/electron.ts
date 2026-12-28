@@ -44,7 +44,7 @@ export const sharedTexture = undefined;
 export const shell = {
     openExternal: async (url: string) => tell("ui.open", url),
     // "Open Plugins Folder" and "Open Themes Folder": there is no folder to show, so it adds a file instead
-    openPath: async (path: string) => { tell("ui.pickMod", path.endsWith("themes") ? "theme" : "plugin"); return ""; },
+    openPath: async () => { tell("ui.pickMod"); return ""; },
 };
 export const dialog = {
     async showMessageBox(o: { title?: string; message: string; buttons?: string[]; cancelId?: number }) {

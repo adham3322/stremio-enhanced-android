@@ -3,16 +3,25 @@ import { createButton, createOptionRow, createToggleOption } from "@enhanced/com
 import { call, on } from "../native";
 import { showMessage } from "../host/dialog";
 
-export interface ServerStatus { enabled: boolean; state: "off" | "downloading" | "starting" | "running" | "failed"; error: string; version: string; progress: number }
+export interface ServerStatus {
+    enabled: boolean; state: "off" | "downloading" | "starting" | "running" | "failed"; error: string; version: string; progress: number;
+}
 export const checkServerJsUpdateAndSetup = async () => {};
 
 export async function reloadServer(): Promise<void> {
     (window as any).core?.dispatch({ action: "StreamingServer", args: { action: "Reload" } });
 }
 
-const describe = (s: ServerStatus) => s.state === "running" ? `Running (Stremio's server ${s.version})`
-    : s.state === "downloading" ? `Downloading Stremio's server: ${s.progress}%`
-    : s.state === "starting" ? "Starting" : s.state === "failed" ? `Stopped: ${s.error}` : "Off";
+function describe(s: ServerStatus): string {
+    switch (s.state) {
+        case "running": return `Running (Stremio's server ${s.version})`;
+        case "downloading": return `Downloading Stremio's server: ${s.progress}%`;
+        case "starting": return "Starting";
+        case "failed": return `Stopped: ${s.error}`;
+        default: return "Off";
+    }
+}
+const failed = (e: Error) => showMessage("Streaming server", e.message, ["OK"]);
 const canRestart = (s: ServerStatus) => s.state === "running" || s.state === "failed";
 
 let shown: { show: (s: ServerStatus) => void; row: HTMLElement } | null = null;
@@ -29,14 +38,16 @@ export function buildServerCategoryContent(category: HTMLElement): void {
         description: "Runs Stremio's streaming server in the background. It's downloaded from Stremio the first time (about 5 MB). Debrid and direct links play without it.",
         onChange: async (v: boolean) => {
             if (v && localStorage.getItem("androidTorrentNotice") !== "1") {
-                const answer = await showMessage("Torrents show your IP address", "Everyone sharing a torrent can see your IP address, and you upload while you watch. Use a VPN if that matters to you.", ["Turn on", "Cancel"], 1);
+                const answer = await showMessage("Torrents show your IP address",
+                    "Everyone sharing a torrent can see your IP address, and you upload while you watch. Use a VPN if that matters to you.",
+                    ["Turn on", "Cancel"], 1);
                 if (answer !== 0) { option.setChecked(false); return; }
                 localStorage.setItem("androidTorrentNotice", "1");
             }
-            await call("server.enable", v).catch((e) => showMessage("Streaming server", e.message, ["OK"]));
+            await call("server.enable", v).catch(failed);
         },
     });
-    const restart = createButton({ label: "Restart", onClick: () => call("server.restart").catch((e) => showMessage("Streaming server", e.message, ["OK"])) });
+    const restart = createButton({ label: "Restart", onClick: () => call("server.restart").catch(failed) });
     const statusRow = createOptionRow({ label: "Status", description: "Off", content: restart });
     const status = statusRow.querySelector(".enhanced-option-description") as HTMLElement;
     status.id = "android-server-status";

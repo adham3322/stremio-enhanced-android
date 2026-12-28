@@ -8,7 +8,8 @@ object MpvRules {
     private val MEDIA = setOf("http", "https", "rtsp", "rtsps", "rtmp", "rtmps", "rtp", "udp", "mms", "mmsh", "mmst", "ftp", "ftps", "ipfs")
     private val SUBTITLES = setOf("http", "https")
     private val START = Regex("""start=\+\d+(\.\d+)?""")
-    private val SEEK = Regex("""(relative|absolute|absolute-percent|relative-percent|keyframes|exact)(\+(relative|absolute|absolute-percent|relative-percent|keyframes|exact))*""")
+    private const val SEEK_FLAG = "(relative|absolute|absolute-percent|relative-percent|keyframes|exact)"
+    private val SEEK = Regex("""$SEEK_FLAG(\+$SEEK_FLAG)*""")
     private val TRACK = Regex("""[1-9]\d*""")
     private val ONLY_OFF = setOf("input-default-bindings", "input-vo-keyboard")
 

@@ -25,7 +25,8 @@ export async function checkClientUpdate(byHand = false): Promise<boolean> {
             if (byHand) await showMessage("Updates", `You have the latest version (${boot.app.version}).`, ["OK"]);
             return false;
         }
-        if (await showMessage("Update available", `Version ${version} is out. You have ${boot.app.version}.`, ["Open download page", "Later"], 1) === 0) tell("ui.open", release.html_url);
+        const answer = await showMessage("Update available", `Version ${version} is out. You have ${boot.app.version}.`, ["Open download page", "Later"], 1);
+        if (answer === 0) tell("ui.open", release.html_url);
         return true;
     } catch (e) {
         if (byHand) await showMessage("Couldn't check for updates", (e as Error).message, ["OK"]);

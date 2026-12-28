@@ -22,7 +22,7 @@ export const emit = (name: string, data: unknown) => raw({ id: 1, type: 1, objec
 
 let playing = false;   // a file is loaded or loading
 let muted = false;
-let pipOn = false, visible = true, fullscreen = false;
+let pipOn = false, fullscreen = false;
 
 function setPlaying(on: boolean) {
     playing = on;
@@ -76,9 +76,7 @@ for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, (e)
 function observe(name: unknown) {
     if (!isAllowedMpvReadProperty(name)) return console.warn(`[Android] mpv property refused: ${name}`);
     // observing path again means a new player, which needs every value
-    if (name === "path" && observed.has("path")) {
-        observed.clear();
-    }
+    if (name === "path" && observed.has("path")) observed.clear();
     observed.add(name as string);
     tell("mpv.observe", name);
 }
@@ -199,8 +197,7 @@ export function setupMpv() {
         if (d.unplugged) for (const ms of [500, 1000, 1600, 2300]) setTimeout(goQuiet, ms, ms === 500);
     });
     on("visible", (d: { visible: boolean }) => {
-        visible = d.visible;
-        emit("win-state-changed", { state: visible ? 8 : 9 });
+        emit("win-state-changed", { state: d.visible ? 8 : 9 });
     });
     on("pip", (d: { on: boolean }) => {
         pipOn = d.on;

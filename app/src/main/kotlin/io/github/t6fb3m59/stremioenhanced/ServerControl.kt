@@ -54,7 +54,9 @@ class ServerControl(private val context: Context, private val changed: (JSONObje
         progress = 0
         update("downloading")
         worker.execute {
-            val failure = runCatching { script.download { p -> main.post { if (run == mine && p != progress) { progress = p; update("downloading") } } } }.exceptionOrNull()
+            val failure = runCatching {
+                script.download { p -> main.post { if (run == mine && p != progress) { progress = p; update("downloading") } } }
+            }.exceptionOrNull()
             main.post {
                 if (run != mine) return@post
                 if (failure == null) bind(mine) else update("failed", failure.message ?: "the download failed")

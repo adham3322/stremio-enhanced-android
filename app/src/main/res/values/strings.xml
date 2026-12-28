@@ -7,7 +7,5 @@
     <string name="old_webview_title">Android System WebView is too old</string>
     <string name="old_webview_text">Update Android System WebView (or Chrome) in the Play Store, then try again.</string>
     <string name="playback_channel">Playback</string>
-    <string name="play">Play</string>
-    <string name="pause">Pause</string>
     <string name="share_log">Share log</string>
 </resources>

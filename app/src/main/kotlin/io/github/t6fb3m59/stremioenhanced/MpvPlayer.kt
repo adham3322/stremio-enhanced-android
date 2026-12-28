@@ -60,7 +60,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
     /** Reports the value now and on every change. mpv tells new observers itself. */
     fun observe(name: String) { run {
         if (observed.add(name)) mpv.observeProperty(name, MPVLib.MpvFormat.MPV_FORMAT_STRING)
-        else report(JSONObject().put("type", "prop").put("name", name).put("value", mpv.getPropertyString(name) ?: JSONObject.NULL))
+        else reportProperty(name, mpv.getPropertyString(name))
     } }
 
     /** A page that just loaded knows nothing about what was playing. */
@@ -102,16 +102,17 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         fun track(name: String) = mpv.getPropertyString("current-tracks/video/$name")
         // Dolby Vision from UHD discs has two layers. mpv keeps frames back to pair them, and a decoder tied to the surface runs out
         if (track("dolby-vision-profile") == "7") mpv.setPropertyString("file-local-options/hwdec", "mediacodec-copy")
-        // the Pixel's AV1 decoder leaves the last rows green
+        // the Pixel's AV1 decoder leaves the last few rows green, unless the height is a multiple of 16
         val height = track("demux-h")?.toIntOrNull() ?: 0
         if (track("codec") == "av1" && height % 16 != 0 && googleAv1)
-            mpv.setPropertyString("file-local-options/video-crop", "${track("demux-w")}x${height - 10}+0+0")
+            mpv.setPropertyString("file-local-options/video-crop", "${track("demux-w")}x${height - GREEN_ROWS}+0+0")
     } }
     private val googleAv1 by lazy {
-        MediaCodecList(MediaCodecList.REGULAR_CODECS).findDecoderForFormat(MediaFormat.createVideoFormat("video/av01", 1920, 1080))?.startsWith("c2.google.av1") == true
+        val av1 = MediaFormat.createVideoFormat("video/av01", 1920, 1080)
+        MediaCodecList(MediaCodecList.REGULAR_CODECS).findDecoderForFormat(av1)?.startsWith("c2.google.av1") == true
     }
 
-    /** The same decoder takes turns saying HDR and SDR as a film starts, and may end on SDR, which looks pale. HDR it is, then. */
+    /** The Pixel's AV1 decoder takes turns saying HDR and SDR as a film starts, and may end on SDR, which looks pale. HDR it is, then. */
     private fun keepHdr(gamma: String) {
         if (hdr == null && (gamma == "pq" || gamma == "hlg")) run {
             if (hdr != null || mpv.getPropertyString("current-tracks/video/codec") != "av1") return@run
@@ -124,6 +125,8 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
     private fun withHdr(params: String) = hdr?.let { params.replace("\"gamma\":\"bt.1886\"", "\"gamma\":\"$it\"") } ?: params
 
     private fun report(o: JSONObject) { main.post { send(o) } }
+    private fun reportProperty(name: String, value: String?) =
+        report(JSONObject().put("type", "prop").put("name", name).put("value", value ?: JSONObject.NULL))
 
     override fun event(eventId: Int) {
         val type = when (eventId) {
@@ -138,7 +141,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         sentTime = -1.0
         report(JSONObject().put("type", "end").put("reason", reason).put("error", errorText(error)))
     }
-    override fun eventProperty(property: String) = if (property == GAMMA) Unit else report(JSONObject().put("type", "prop").put("name", property).put("value", JSONObject.NULL))
+    override fun eventProperty(property: String) { if (property != GAMMA) reportProperty(property, null) }
     override fun eventProperty(property: String, value: String) {
         if (property == GAMMA) return keepHdr(value)
         if (hidden && property == "vid") return
@@ -150,7 +153,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
             sentAt = now; sentTime = time
         }
         if (property == "pause") { paused = value == "yes"; sentAt = 0 }
-        report(JSONObject().put("type", "prop").put("name", property).put("value", if (property == "video-params") withHdr(value) else value))
+        reportProperty(property, if (property == "video-params") withHdr(value) else value)
     }
 
     override fun logMessage(prefix: String, level: Int, text: String) {
@@ -174,5 +177,8 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         })
     }
 
-    private companion object { const val GAMMA = "video-dec-params/gamma" }
+    private companion object {
+        const val GAMMA = "video-dec-params/gamma"
+        const val GREEN_ROWS = 10
+    }
 }

@@ -5,7 +5,9 @@ import { boot } from "../native";
 
 export function buildPlayerCategoryContent(category: HTMLElement): void {
     const toggle = (key: "landscape" | "pip" | "background", label: string, description: string) =>
-        category.appendChild(createToggleOption({ id: `android-${key}`, label, description, checked: prefs[key], onChange: (v: boolean) => setPref(key, v) }).row);
+        category.appendChild(createToggleOption({
+            id: `android-${key}`, label, description, checked: prefs[key], onChange: (v: boolean) => setPref(key, v),
+        }).row);
     if (boot.app.device !== "tv") toggle("landscape", "Landscape in the player", "Turn the screen to landscape while something plays.");
     toggle("pip", "Picture-in-picture", "Keep playing in a small window when you leave the app.");
     toggle("background", "Keep playing in the background", "Keep the sound going when the app is hidden and picture-in-picture is off or closed.");
@@ -15,7 +17,7 @@ export function buildPlayerCategoryContent(category: HTMLElement): void {
     }).row);
     category.appendChild(createSelectOption({
         id: "aspectratioSelect", label: "Video aspect ratio", value: prefs.aspectRatio, description: "Fill crops the video to the screen.",
-        options: ["default", "16:9", "16:10", "21:9", "4:3", "fill"].map((value) => ({ value, label: value === "default" ? "Default" : value === "fill" ? "Fill" : value })),
+        options: [{ value: "default", label: "Default" }, ...["16:9", "16:10", "21:9", "4:3"].map((value) => ({ value, label: value })), { value: "fill", label: "Fill" }],
         onChange: (v: string) => setPref("aspectRatio", v),
     }).row);
     category.appendChild(createSelectOption({

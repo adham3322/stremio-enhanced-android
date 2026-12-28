@@ -26,10 +26,10 @@ if (port) {
             }
             return;
         }
-        const w = waiting.get(m.id);
-        if (!w) return;
+        const asked = waiting.get(m.id);
+        if (!asked) return;
         waiting.delete(m.id);
-        if (m.e !== undefined) w.reject(new Error(m.e)); else w.resolve(m.r);
+        if (m.e !== undefined) asked.reject(new Error(m.e)); else asked.resolve(m.r);
     };
 }
 

@@ -15,8 +15,8 @@ static void *copy_output(void *arg) {
     FILE *log = fopen(path.c_str(), "w");
     char buf[2048];
     ssize_t n;
-    while (log && (n = read(out[0], buf, sizeof buf)) > 0) {
-        if (ftell(log) > 512 * 1024) log = freopen(path.c_str(), "w", log);
+    while ((n = read(out[0], buf, sizeof buf)) > 0) {
+        if (log && ftell(log) > 512 * 1024) log = freopen(path.c_str(), "w", log);
         if (log) { fwrite(buf, 1, n, log); fflush(log); }
     }
     return nullptr;

@@ -17,7 +17,8 @@
 .enhanced-back-link { margin-left: -11px !important; }
 .enhanced-option [hidden] { display: none !important; }
 /* a TV is always full screen */
-html.enhanced-device-tv :is([class*="player-button-"], [class*="horizontal-nav-bar-container-"] [class*="buttons-container-"] > [class*="button-container-"]:not([class*="menu-button"], #stremiosync-dock)) { display: none !important; }
+html.enhanced-device-tv :is([class*="player-button-"],
+    [class*="horizontal-nav-bar-container-"] [class*="buttons-container-"] > [class*="button-container-"]:not([class*="menu-button"], #stremiosync-dock)) { display: none !important; }
 /* only the video shows in the small window */
 html.enhanced-android-pip body > * { visibility: hidden !important; }
 /* mpv draws under the page: upstream's own canvas would cover it */

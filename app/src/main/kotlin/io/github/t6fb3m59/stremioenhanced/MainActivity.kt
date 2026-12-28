@@ -1,16 +1,17 @@
 package io.github.t6fb3m59.stremioenhanced
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.PictureInPictureParams
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
-import android.graphics.Bitmap
 import android.graphics.Color
 import android.icu.util.ULocale
 import android.media.AudioAttributes
@@ -25,9 +26,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
-import android.os.Message
 import android.os.SystemClock
-import android.provider.OpenableColumns
 import android.provider.Settings
 import android.util.Rational
 import android.view.KeyEvent
@@ -36,17 +35,12 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.WindowManager
-import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceError
-import android.webkit.WebResourceRequest
-import android.webkit.WebSettings
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
@@ -62,9 +56,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** One screen: mpv's picture, with Stremio's page on top of it. */
-class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity(), StremioPage.Host {
     private lateinit var root: FrameLayout
-    private lateinit var web: WebView
+    private lateinit var web: StremioPage
     private lateinit var bridge: WebBridge
     private lateinit var player: MpvPlayer
     private lateinit var http: NativeHttp
@@ -72,27 +66,36 @@ class MainActivity : ComponentActivity() {
     private lateinit var server: ServerControl
     private lateinit var session: MediaSession
     private lateinit var audio: AudioManager
+    private var ready = false   // everything above is there
     private var notice: View? = null
     private var failed = false   // the last load didn't get through
-    private val online = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) = retry()
-        // a sleeping phone blocks the network without losing it
-        override fun onBlockedStatusChanged(network: Network, blocked: Boolean) { if (!blocked) retry() }
-    }
-    private var ready = false
 
+    // what the page says about the player
     private var inPlayer = false
     private var landscape = true
     private var pipAllowed = true
     private var background = false
     private var active = false      // a file is loaded
     private var forced: Boolean? = null   // the player's fullscreen button, until you leave the player
-    private var resumeOnFocus = false
-    private var pickedType = "plugin"
 
+    private var held = false   // left the app with background sound off: nothing in the page may start it again
+    private var hasFocus = false
+    private var resumeOnFocus = false
+    private var touchedAt = 0L
+
+    private val online = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = retry()
+        // a sleeping phone blocks the network without losing it
+        override fun onBlockedStatusChanged(network: Network, blocked: Boolean) { if (!blocked) retry() }
+    }
+    // headphones unplugged: don't go on out loud
+    private val unplugged = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) { if (active) setPaused(true, unplugged = true) }
+    }
     private val focus: AudioFocusRequest by lazy {
         AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
             .setOnAudioFocusChangeListener { change ->
                 when (change) {
                     AudioManager.AUDIOFOCUS_LOSS -> { resumeOnFocus = false; setPaused(true) }
@@ -105,7 +108,8 @@ class MainActivity : ComponentActivity() {
     private val pickMod = registerForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(::addMod) }
     private var fileChooser: ValueCallback<Array<Uri>>? = null
     private val pickFile = registerForActivityResult(ActivityResultContracts.GetContent()) {
-        fileChooser?.onReceiveValue(if (it == null) null else arrayOf(it)); fileChooser = null
+        fileChooser?.onReceiveValue(if (it == null) null else arrayOf(it))
+        fileChooser = null
     }
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
@@ -131,82 +135,40 @@ class MainActivity : ComponentActivity() {
         audio = getSystemService(AudioManager::class.java)
         player = MpvPlayer(this) { onPlayer(it) }
         root.addView(SurfaceView(this).apply { holder.addCallback(player) }, MATCH_PARENT, MATCH_PARENT)
-        web = createWeb()
+        web = StremioPage(this, this)
         root.addView(web, MATCH_PARENT, MATCH_PARENT)
         http = NativeHttp(web.settings.userAgentString)
         bridge = WebBridge(web, files, ::onPage)
         server = ServerControl(this) { bridge.event("server", it) }
         session = createSession()
-        ContextCompat.registerReceiver(this, unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED)
+        ContextCompat.registerReceiver(this, unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+            ContextCompat.RECEIVER_NOT_EXPORTED)
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(online, Handler(mainLooper))
         ready = true
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() { if (notice != null) moveTaskToBack(true) else bridge.event("back", JSONObject()) }
+            override fun handleOnBackPressed() {
+                if (notice != null) moveTaskToBack(true) else bridge.event("back", JSONObject())
+            }
         })
         server.start()
         openLink(intent)
         web.loadUrl(HOME)
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
-    private fun createWeb() = WebView(this).apply {
-        WebView.setWebContentsDebuggingEnabled(BuildConfig.PAGE_DEBUGGING)
-        setBackgroundColor(Color.TRANSPARENT)
-        overScrollMode = View.OVER_SCROLL_NEVER
-        isVerticalScrollBarEnabled = false
-        settings.apply {
-            javaScriptEnabled = true
-            domStorageEnabled = true
-            useWideViewPort = true
-            textZoom = 100
-            mediaPlaybackRequiresUserGesture = false
-            setSupportMultipleWindows(true)
-            // plugins open pages after their own requests, when the tap is long over
-            javaScriptCanOpenWindowsAutomatically = true
-            allowFileAccess = false
-            allowContentAccess = false
-            // streaming servers on the home network are plain http
-            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-        }
-        webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                if (!request.isForMainFrame || "${request.url.scheme}://${request.url.host}" in WebBridge.ORIGINS) return false
-                openOutside(request.url.toString())
-                return true
-            }
-            override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) { bridge.loading(); failed = false }
-            override fun onPageFinished(view: WebView, url: String) { if (!failed) hideNotice() }
-            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                if (!request.isForMainFrame) return
-                failed = true
-                showNotice(R.string.offline_title, R.string.offline_text) { hideNotice(); view.loadUrl(HOME) }
-            }
-            // the page's process ran out of memory or crashed: start over rather than close the app
-            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean { recreate(); return true }
-        }
-        webChromeClient = object : WebChromeClient() {
-            override fun onCreateWindow(view: WebView, dialog: Boolean, gesture: Boolean, result: Message): Boolean {
-                // window.open and target=_blank: a throwaway view only to learn the address
-                val probe = WebView(this@MainActivity)
-                probe.webViewClient = object : WebViewClient() {
-                    override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
-                        openOutside(request.url.toString()); v.post { v.destroy() }
-                        return true
-                    }
-                }
-                (result.obj as WebView.WebViewTransport).webView = probe
-                result.sendToTarget()
-                return true
-            }
-            override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
-                fileChooser?.onReceiveValue(null)
-                fileChooser = callback
-                return try { pickFile.launch(params.acceptTypes.firstOrNull { "/" in it } ?: "*/*"); true }
-                catch (_: ActivityNotFoundException) { fileChooser = null; false }
-            }
-            override fun getDefaultVideoPoster(): Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ALPHA_8)
-        }
+    // --- what the page's view asks for
+    override fun onLoading() { bridge.loading(); failed = false }
+    override fun onLoaded() { if (!failed) hideNotice() }
+    override fun onLoadFailed() {
+        failed = true
+        showNotice(R.string.offline_title, R.string.offline_text) { hideNotice(); web.loadUrl(HOME) }
+    }
+    override fun onCrashed() = recreate()
+
+    override fun pickFile(type: String, done: ValueCallback<Array<Uri>>): Boolean {
+        fileChooser?.onReceiveValue(null)
+        fileChooser = done
+        return try { pickFile.launch(type); true } catch (_: ActivityNotFoundException) { fileChooser = null; false }
     }
 
     // --- calls from the page (web/src)
@@ -214,55 +176,31 @@ class MainActivity : ComponentActivity() {
         when (method) {
             "fs.write" -> { files.write(a.getString(0), a.getString(1)); bridge.refresh() }
             "fs.delete" -> { files.delete(a.getString(0)); bridge.refresh() }
-            "mpv.command" -> {
-                val command = a.getJSONArray(0).let { l -> List(l.length(), l::getString) }
-                require(MpvRules.command(command)) { "mpv command refused: ${command.firstOrNull()}" }
-                player.command(command.toTypedArray())
+            "mpv.command" -> command(a.getJSONArray(0).let { l -> List(l.length(), l::getString) })
+            "mpv.set" -> setProperty(a.getString(0), a.getString(1))
+            "mpv.observe" -> {
+                require(MpvRules.read(a.getString(0))) { "mpv property refused: ${a.getString(0)}" }
+                player.observe(a.getString(0))
             }
-            "mpv.set" -> {
-                val name = a.getString(0); val value = a.getString(1)
-                require(MpvRules.set(name, value)) { "mpv property refused: $name" }
-                if (!(held && name == "pause" && value == "no")) player.set(name, value)
-            }
-            "mpv.observe" -> { require(MpvRules.read(a.getString(0))) { "mpv property refused" }; player.observe(a.getString(0)) }
             "mpv.reset" -> { player.reset(); active = false; updatePlayback() }
             "http.fetch" -> return http.fetch(a.getJSONObject(0), reply::send)
             "http.abort" -> http.abort(a.getInt(0))
             "player.active" -> { active = a.getBoolean(0); if (!active) session.setMetadata(null); updatePlayback() }
-            "player.route" -> a.getJSONObject(0).let {
-                if (it.getBoolean("inPlayer") != inPlayer) forced = null
-                inPlayer = it.getBoolean("inPlayer"); landscape = it.getBoolean("landscape"); pipAllowed = it.getBoolean("pip")
-                if (it.getBoolean("background") && !background) askForNotifications()
-                background = it.getBoolean("background")
-                updateScreen()
-            }
+            "player.route" -> setRoute(a.getJSONObject(0))
             "player.fullscreen" -> { forced = a.getBoolean(0); updateScreen() }
-            "player.pip" -> if (a.getBoolean(0)) enterPip() else startActivity(Intent(this, javaClass).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+            "player.pip" -> if (a.getBoolean(0)) enterPip()
+                else startActivity(Intent(this, javaClass).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
             "media.metadata" -> setMetadata(a.getJSONObject(0))
             "server.status" -> return reply.send(server.status(), null)
             "server.enable" -> server.enable(a.getBoolean(0))
             "server.restart" -> server.restart()
             "ui.open" -> openOutside(a.getString(0))
             "ui.quit" -> moveTaskToBack(true)
-            "ui.pickMod" -> {
-                pickedType = a.getString(0)
-                // many TVs have none
-                try { pickMod.launch(arrayOf("*/*")) }
-                catch (_: ActivityNotFoundException) { bridge.event("modAdded", JSONObject().put("name", "").put("error", "This device has no file picker. Install a file manager to add files.")) }
-            }
+            "ui.pickMod" -> pickMod()
             "ui.linkSettings" -> openLinkSettings()
             "ui.shareLog" -> return shareLog(reply)
-            "ui.share" -> {
-                require(justTouched()) { "Sharing needs a tap first" }
-                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, a.getString(0))
-                a.optString(1).ifEmpty { null }?.let { send.putExtra(Intent.EXTRA_TITLE, it) }
-                startActivity(Intent.createChooser(send, null))
-            }
-            "ui.paste" -> {
-                require(justTouched()) { "Pasting needs a tap first" }
-                val clip = getSystemService(ClipboardManager::class.java).primaryClip
-                return reply.send(clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString() ?: "", null)
-            }
+            "ui.share" -> share(a.getString(0), a.optString(1))
+            "ui.paste" -> return reply.send(clipboard(), null)
             "ui.searchWord" -> return reply.send(searchWord(a.getString(0)), null)
             else -> return reply.send(null, "Unknown call: $method")
         }
@@ -271,42 +209,75 @@ class MainActivity : ComponentActivity() {
 
     // Android's own "Search" in Stremio's language, which comes as "eng" or "pt-BR"
     private fun searchWord(language: String): String {
-        val config = Configuration(resources.configuration).apply { setLocale(ULocale.forLanguageTag(language).let { ULocale(it.name).toLocale() }) }
+        val locale = ULocale(ULocale.forLanguageTag(language).name).toLocale()
+        val config = Configuration(resources.configuration).apply { setLocale(locale) }
         return createConfigurationContext(config).getString(android.R.string.search_go)
     }
 
-    // a plugin may only read the clipboard, or bring up the share menu, right after you touch the screen
-    private var touchedAt = 0L
     // on a text field the web view keeps a remote's OK to itself; Enter gets through
     @SuppressLint("RestrictedApi")   // lint mistakes Android's own method for a library's
-    override fun dispatchKeyEvent(e: KeyEvent): Boolean = super.dispatchKeyEvent(if (e.keyCode != KeyEvent.KEYCODE_DPAD_CENTER) e
-        else KeyEvent(e.downTime, e.eventTime, e.action, KeyEvent.KEYCODE_ENTER, e.repeatCount, e.metaState, e.deviceId, e.scanCode, e.flags, e.source))
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        if (e.keyCode != KeyEvent.KEYCODE_DPAD_CENTER) return super.dispatchKeyEvent(e)
+        return super.dispatchKeyEvent(KeyEvent(e.downTime, e.eventTime, e.action, KeyEvent.KEYCODE_ENTER,
+            e.repeatCount, e.metaState, e.deviceId, e.scanCode, e.flags, e.source))
+    }
 
+    // a plugin may only read the clipboard, or bring up the share menu, right after you touch the screen
     override fun onUserInteraction() { super.onUserInteraction(); touchedAt = SystemClock.elapsedRealtime() }
     private fun justTouched() = touchedAt > 0 && SystemClock.elapsedRealtime() - touchedAt < 5000
 
+    private fun clipboard(): String {
+        require(justTouched()) { "Pasting needs a tap first" }
+        val clip = getSystemService(ClipboardManager::class.java).primaryClip
+        return clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString().orEmpty()
+    }
+
+    private fun share(text: String, title: String) {
+        require(justTouched()) { "Sharing needs a tap first" }
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        if (title.isNotEmpty()) send.putExtra(Intent.EXTRA_TITLE, title)
+        startActivity(Intent.createChooser(send, null))
+    }
+
     // --- playback
+    private fun command(args: List<String>) {
+        require(MpvRules.command(args)) { "mpv command refused: ${args.firstOrNull()}" }
+        player.command(args.toTypedArray())
+    }
+
+    private fun setProperty(name: String, value: String) {
+        require(MpvRules.set(name, value)) { "mpv property refused: $name" }
+        if (!(held && name == "pause" && value == "no")) player.set(name, value)
+    }
+
+    private fun setRoute(route: JSONObject) {
+        val wasInPlayer = inPlayer
+        inPlayer = route.getBoolean("inPlayer")
+        landscape = route.getBoolean("landscape")
+        pipAllowed = route.getBoolean("pip")
+        if (inPlayer != wasInPlayer) forced = null
+        if (route.getBoolean("background") && !background) askForNotifications()
+        background = route.getBoolean("background")
+        updateScreen()
+    }
+
     private fun onPlayer(e: JSONObject) {
         bridge.event("mpv", e)
         if (e.getString("type") == "prop" && e.getString("name") == "pause") updatePlayback()
     }
 
-    private fun setPaused(paused: Boolean, unplugged: Boolean = false) = bridge.event("media", JSONObject().put("paused", paused).put("unplugged", unplugged))
+    private fun setPaused(paused: Boolean, unplugged: Boolean = false) =
+        bridge.event("media", JSONObject().put("paused", paused).put("unplugged", unplugged))
 
-    // headphones unplugged: don't go on out loud
-    private val unplugged = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) { if (active) setPaused(true, unplugged = true) }
-    }
-    private var held = false   // left the app with background sound off: nothing in the page may start it again
-
-    private var hasFocus = false
     private fun updatePlayback() {
         val playing = active && !player.paused
         root.keepScreenOn = playing
         if (playing && !hasFocus) hasFocus = audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
         if (!active && hasFocus) { audio.abandonAudioFocusRequest(focus); hasFocus = false; resumeOnFocus = false }
-        session.setPlaybackState(PlaybackState.Builder().setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE)
-            .setState(if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f).build())
+        val state = if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED
+        session.setPlaybackState(PlaybackState.Builder()
+            .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE)
+            .setState(state, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f).build())
         session.isActive = active
         if (!active) PlaybackService.stop(this)
         updatePip()
@@ -346,11 +317,15 @@ class MainActivity : ComponentActivity() {
 
     private fun canPip() = packageManager.hasSystemFeature("android.software.picture_in_picture")
     private fun wantsPip() = pipAllowed && inPlayer && active && !player.paused && canPip()
-    private fun pipParams() = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).apply { if (Build.VERSION.SDK_INT >= 31) setAutoEnterEnabled(wantsPip()) }.build()
+    private fun pipParams() = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9))
+        .apply { if (Build.VERSION.SDK_INT >= 31) setAutoEnterEnabled(wantsPip()) }.build()
     private fun updatePip() { if (canPip()) setPictureInPictureParams(pipParams()) }
     private fun enterPip() { if (canPip() && active) enterPictureInPictureMode(pipParams()) }
 
-    override fun onUserLeaveHint() { super.onUserLeaveHint(); if (ready && Build.VERSION.SDK_INT < 31 && wantsPip()) enterPip() }
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (ready && Build.VERSION.SDK_INT < 31 && wantsPip()) enterPip()
+    }
     override fun onPictureInPictureModeChanged(on: Boolean, config: Configuration) {
         super.onPictureInPictureModeChanged(on, config)
         if (!ready) return
@@ -399,55 +374,57 @@ class MainActivity : ComponentActivity() {
         setIntent(Intent(this, javaClass))
     }
 
-    private fun openOutside(url: String) {
+    override fun openOutside(url: String) {
         val uri = Uri.parse(url)
         when (uri.scheme?.lowercase()) {
             "stremio" -> bridge.link(url)
             "http", "https", "mailto", "rtsp", "vlc", "magnet" -> try {
                 startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (_: ActivityNotFoundException) { android.widget.Toast.makeText(this, url, android.widget.Toast.LENGTH_LONG).show() }
+            } catch (_: ActivityNotFoundException) { Toast.makeText(this, url, Toast.LENGTH_LONG).show() }
         }
     }
 
-    private fun openLinkSettings() = startActivity(Intent(
-        if (Build.VERSION.SDK_INT >= 31) Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS else Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+    private fun openLinkSettings() {
+        val screen = if (Build.VERSION.SDK_INT >= 31) Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS else Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+        startActivity(Intent(screen, Uri.parse("package:$packageName")))
+    }
+
+    private fun pickMod() {
+        // many TVs have none
+        try { pickMod.launch(arrayOf("*/*")) }
+        catch (_: ActivityNotFoundException) { modAdded(error = "This device has no file picker. Install a file manager to add files.") }
+    }
 
     private fun addMod(uri: Uri) {
-        val result = JSONObject()
         try {
-            val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }.orEmpty()
-            val path = AppFiles.modPath(name) ?: throw IllegalArgumentException("Pick a file that ends in .plugin.js or .theme.css.")
-            val bytes = contentResolver.openInputStream(uri)?.use { it.readNBytesCompat(AppFiles.MAX_MOD_SIZE + 1) } ?: throw IllegalArgumentException("The file couldn't be opened.")
-            require(bytes.size <= AppFiles.MAX_MOD_SIZE) { "The file is too large for a plugin or theme." }
-            val text = bytes.decodeToString()
-            files.write(path, text)
+            val mod = PickedMod.read(contentResolver, uri)
+            files.write(mod.path, mod.text)
             bridge.refresh()
-            bridge.event("file", JSONObject().put("name", path).put("text", text))
-            result.put("name", path)
-        } catch (e: Exception) { result.put("name", "").put("error", e.message ?: "The file couldn't be read.") }
-        bridge.event("modAdded", result)
+            bridge.event("file", JSONObject().put("name", mod.path).put("text", mod.text))
+            modAdded(mod.path)
+        } catch (e: Exception) { modAdded(error = e.message ?: "The file couldn't be read.") }
     }
-    private fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray {
-        val out = java.io.ByteArrayOutputStream()
-        val buf = ByteArray(16 * 1024)
-        while (out.size() < max) { val n = read(buf); if (n < 0) break; out.write(buf, 0, n) }
-        return out.toByteArray()
-    }
+
+    private fun modAdded(name: String = "", error: String? = null) =
+        bridge.event("modAdded", JSONObject().put("name", name).putOpt("error", error))
 
     private fun shareLog(reply: WebBridge.Reply) {
         thread {
             val failure = runCatching { AppLog.write(this) }.exceptionOrNull()
             runOnUiThread {
                 if (failure != null) return@runOnUiThread reply.send(null, failure.message ?: "The log couldn't be read")
-                val uri = Uri.parse("content://$packageName.log/stremio-enhanced-log.txt")
-                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri)
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = android.content.ClipData.newRawUri("", uri) }, getString(R.string.share_log)))
+                val uri = Uri.parse("content://$packageName.log/${AppLog.FILE}")
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = ClipData.newRawUri("", uri) }
+                startActivity(Intent.createChooser(send, getString(R.string.share_log)))
                 reply.send(true, null)
             }
         }
     }
 
-    private fun askForNotifications() { if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+    private fun askForNotifications() {
+        if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
 
     private fun retry() { if (ready && failed) web.loadUrl(HOME) }
 
