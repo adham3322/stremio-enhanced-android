@@ -1,6 +1,7 @@
 // Runs before Stremio's page does: the order of upstream's preload/index.ts, with the Android host behind it
 import { setupApp } from "./host/app";
 import { setupCore } from "./host/core";
+import { setupDevice } from "./host/device";
 import { setupFetch } from "./host/fetch";
 import { setupMpv } from "./host/mpv";
 import { setupLogo } from "./logo";
@@ -31,6 +32,7 @@ function start() {
     setupCore();
     setupMpv();
     setupFetch();
+    setupDevice();
     adaptSettings();
 
     installProfileStorageSyncBridge();

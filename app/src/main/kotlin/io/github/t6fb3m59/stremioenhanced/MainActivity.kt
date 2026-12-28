@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.PictureInPictureParams
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -21,6 +22,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Message
+import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.util.Rational
@@ -232,10 +234,26 @@ class MainActivity : ComponentActivity() {
             "ui.pickMod" -> { pickedType = a.getString(0); pickMod.launch(arrayOf("*/*")) }
             "ui.linkSettings" -> openLinkSettings()
             "ui.shareLog" -> return shareLog(reply)
+            "ui.share" -> {
+                require(justTouched()) { "Sharing needs a tap first" }
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, a.getString(0))
+                a.optString(1).ifEmpty { null }?.let { send.putExtra(Intent.EXTRA_TITLE, it) }
+                startActivity(Intent.createChooser(send, null))
+            }
+            "ui.paste" -> {
+                require(justTouched()) { "Pasting needs a tap first" }
+                val clip = getSystemService(ClipboardManager::class.java).primaryClip
+                return reply.send(clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString() ?: "", null)
+            }
             else -> return reply.send(null, "Unknown call: $method")
         }
         reply.send(true, null)
     }
+
+    // a plugin may only read the clipboard, or bring up the share menu, right after you touch the screen
+    private var touchedAt = 0L
+    override fun onUserInteraction() { super.onUserInteraction(); touchedAt = SystemClock.elapsedRealtime() }
+    private fun justTouched() = touchedAt > 0 && SystemClock.elapsedRealtime() - touchedAt < 5000
 
     // --- playback
     private fun onPlayer(e: JSONObject) {

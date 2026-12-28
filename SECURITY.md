@@ -16,7 +16,7 @@ There are no analytics and no server of our own.
 
 ## Plugins
 
-A plugin runs inside Stremio's page with the same rights as the page: it can read your Stremio session and make requests to any address. That is how Stremio Enhanced works on desktop too. Only install plugins you trust. On Android they can't reach outside the app: no files, contacts or other apps.
+A plugin runs inside Stremio's page with the same rights as the page: it can read your Stremio session and make requests to any address. That is how Stremio Enhanced works on desktop too. Only install plugins you trust. On Android they can't reach outside the app: no files, contacts or other apps. Two things work only within five seconds of you touching the screen: reading the clipboard, for paste buttons, and opening the share menu. Android 12 and newer tell you when the app reads something you copied elsewhere.
 
 Stremio Enhanced's own limits on plugins apply here too: which commands the video player accepts, where plugin files can be saved and what they may be called. On desktop, the part of the app with access to files is kept in a separate space that plugins can't see. Android's WebView has no such separation, so instead the channel to the app is hidden before any plugin runs, and the app itself refuses player commands and file names that aren't allowed.
 

@@ -22,6 +22,10 @@ A tablet is Android with a lot of room, and a desktop window can be narrow. So f
 
 Use the platform for what the app does differently: there are no files to open in a file manager, no window to resize, and no keyboard shortcuts.
 
+## Copying, pasting and sharing
+
+The usual web calls work: `navigator.clipboard.writeText()`, `navigator.clipboard.readText()` and `navigator.share({ title, text, url })`. Reading the clipboard and sharing need a touch in the last five seconds, so call them from a button; otherwise they fail with `NotAllowedError`. Files can't be shared. On desktop `navigator.share` may not exist, so check for it first.
+
 ## The back button
 
 If your plugin has a panel or a menu open, the phone's back button should close it. The app asks first, and does nothing itself if you say you handled it:
