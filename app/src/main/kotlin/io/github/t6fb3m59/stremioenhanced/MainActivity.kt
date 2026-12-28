@@ -239,7 +239,7 @@ class MainActivity : ComponentActivity() {
 
     // headphones unplugged: don't go on out loud
     private val unplugged = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) { if (active && !player.paused) setPaused(true, unplugged = true) }
+        override fun onReceive(context: Context, intent: Intent) { if (active) setPaused(true, unplugged = true) }
     }
     private var held = false   // left the app with background sound off: nothing in the page may start it again
 
