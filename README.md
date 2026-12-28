@@ -7,7 +7,7 @@
 
 [Stremio Enhanced](https://github.com/REVENGE977/stremio-enhanced) for Android: Stremio with plugins and themes, on your phone, tablet or TV. This is an unofficial port. It isn't made or endorsed by Stremio or by Stremio Enhanced's author.
 
-![Three phone screens: the installed plugins, the marketplace, and StremioMAL's menu on a title page](docs/screenshot.png)
+![Three phone screens: the installed plugins, StremioSync's menu for watching together, and StremioMAL's menu on a title page](docs/screenshot.png)
 
 It shows Stremio's own web app, runs Stremio Enhanced's own code inside it, and plays video with mpv. Plugins and themes made for the desktop work without changes, as long as they fit on a small screen.
 
