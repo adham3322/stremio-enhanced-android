@@ -44,19 +44,19 @@ html:is(.enhanced-device-phone, .enhanced-device-tablet) :is([class*="side-drawe
 .enhanced-middle svg { display: block; width: 100%; height: 100%; }
 .enhanced-middle:active { background: rgba(0, 0, 0, 0.65); }
 #enhanced-back, #enhanced-on { width: 3.75rem; height: 3.75rem; margin: -1.875rem 0 0 -1.875rem; padding: 0.8rem; }
-#enhanced-back { left: calc(50% - min(20vw, 14rem)); }
-#enhanced-on { left: calc(50% + min(20vw, 14rem)); }
+#enhanced-back, .enhanced-skipped.back { left: calc(50% - min(20vw, 14rem)); }
+#enhanced-on, .enhanced-skipped.on { left: calc(50% + min(20vw, 14rem)); }
 .enhanced-middle.away, [class*="overlayHidden"] > .enhanced-middle { opacity: 0; pointer-events: none; }
 /* Stremio's own notes (speed, picture size) would cover it */
 html:is(.enhanced-device-phone, .enhanced-device-tablet) [class*="indicator-layer"] { top: 18% !important; bottom: auto !important; }
-.enhanced-skip {
-    position: absolute; z-index: 0; top: 35%; padding: 0.6rem 1.2rem; border-radius: 2rem; transform: translateY(-50%); pointer-events: none;
-    font-size: 1.2rem; font-weight: 600; color: var(--player-foreground-color, #fff); background: rgba(0, 0, 0, 0.45);
-    animation: enhanced-skip 0.8s ease-out forwards;
+.enhanced-skipped {
+    position: absolute; z-index: 0; top: 50%; padding: 0.7rem 1.1rem; border-radius: 2rem; transform: translate(-50%, -50%); pointer-events: none;
+    font-size: 1.2rem; font-weight: 600; white-space: nowrap; color: var(--player-foreground-color, #fff); background: rgba(0, 0, 0, 0.6);
+    animation: enhanced-skipped 0.8s ease-out forwards;
 }
-.enhanced-skip.back { left: 16%; }
-.enhanced-skip.on { right: 16%; }
-@keyframes enhanced-skip { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes enhanced-skipped { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+/* it stands in for the button, which can still be tapped */
+[class*="player-container"]:has(> .enhanced-skipped.back) > #enhanced-back, [class*="player-container"]:has(> .enhanced-skipped.on) > #enhanced-on { opacity: 0; }
 /* only the video shows in the small window */
 html.enhanced-android-pip body > * { visibility: hidden !important; }
 /* mpv draws under the page: upstream's own canvas would cover it */

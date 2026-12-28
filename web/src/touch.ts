@@ -49,17 +49,23 @@ const press = (target: Element) => { held = target; mouse("mousedown", target); 
 
 // through Stremio's own keys, so its settings and plugins count
 let step = 10;
+const skipped = { side: 0, count: 0, at: -Infinity };
 function skip(side: number) {
-    const key = side < 0 ? "ArrowLeft" : "ArrowRight";
+    const key = side < 0 ? "ArrowLeft" : "ArrowRight", now = performance.now();
     for (const type of ["keydown", "keyup"]) document.body.dispatchEvent(new KeyboardEvent(type, { key, code: key, bubbles: true, cancelable: true }));
+    skipped.count = side === skipped.side && now - skipped.at < MORE ? skipped.count + 1 : 1;
+    skipped.side = side;
+    skipped.at = now;
+    showSkipped();
 }
 
+/** How far it skipped, in place of that side's button for a moment. */
 let badge: HTMLElement | null = null;
-function showSkip(side: number, count: number) {
+function showSkipped() {
     badge?.remove();
     badge = document.createElement("div");
-    badge.className = `enhanced-skip ${side < 0 ? "back" : "on"}`;
-    badge.textContent = `${side < 0 ? "-" : "+"}${count * step} s`;
+    badge.className = `enhanced-skipped ${skipped.side < 0 ? "back" : "on"}`;
+    badge.textContent = `${skipped.side < 0 ? "-" : "+"}${skipped.count * step} s`;
     badge.addEventListener("animationend", (e) => (e.target as HTMLElement).remove());
     playerBox()?.append(badge);
 }
@@ -67,7 +73,7 @@ function showSkip(side: number, count: number) {
 function onTap(e: MouseEvent) {
     const side = canSkip() ? sideOf(e.clientX, innerWidth) : 0, count = taps.add(side, e.timeStamp);
     clearTimeout(hiding);
-    if (count) { skip(side); showSkip(side, count); }
+    if (count) skip(side);
     else if (hadControls) hiding = setTimeout(hideControls, side ? DOUBLE : 0);
 }
 
