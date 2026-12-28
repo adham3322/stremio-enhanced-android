@@ -40,8 +40,8 @@ class ServerScript(private val dir: File) {
 
     companion object {
         // pinned: it runs with the app's rights, so only the exact file this version knows may start
-        const val VERSION = "4.20.17"
+        const val VERSION = "4.22.0"
         private const val URL = "https://dl.strem.io/server/v$VERSION/android/server.js"
-        private const val SHA256 = "0208e5a0cc7b6a7ec01307825daf9f3459e614b80ebbe84fe5489a49260a077e"
+        private const val SHA256 = "94e08cbaced8f0f92a95b7911b8bf4ad562b91fc577eb9f6c8117ab38ba689dc"
     }
 }

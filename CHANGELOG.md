@@ -2,6 +2,16 @@
 
 All notable changes to this project are listed here. Versions follow [SemVer](https://semver.org); the release notes on GitHub carry the details.
 
+## Unreleased
+
+Changed:
+
+- Torrents: Stremio's streaming server 4.22.0. The app downloads it again the next time it starts the server.
+
+Fixed:
+
+- A page opened by a plugin could close the whole app if it crashed.
+
 ## 0.1.0-beta.2 (2026-12-28)
 
 Added:

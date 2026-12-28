@@ -19,7 +19,7 @@ class ServerService : Service() {
         val data = File(cacheDir, "stremio-server").apply { mkdirs() }
         assets.open("launcher.js").use { input -> File(dir, "launcher.js").outputStream().use(input::copyTo) }
         mapOf("HOME" to dir.path, "TMPDIR" to cacheDir.path, "APP_PATH" to data.path, "SETTINGS_PATH" to dir.path,
-            "NO_HTTPS_SERVER" to "1", "CASTING_DISABLED" to "1").forEach { (k, v) -> Os.setenv(k, v, true) }
+            "NO_HTTPS_SERVER" to "1", "CASTING_DISABLED" to "1", "DOWNLOADER_DISABLED" to "1").forEach { (k, v) -> Os.setenv(k, v, true) }
         System.loadLibrary("server")
         thread(name = "node", isDaemon = true) {
             Thread.currentThread().priority = Thread.NORM_PRIORITY
