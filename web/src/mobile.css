@@ -35,15 +35,18 @@ html:is(.enhanced-device-phone, .enhanced-device-tablet) :is([class*="side-drawe
     [class*="control-bar-button-"]:has(path[d^="M498.9 158.06"])) { display: none !important; }
 #enhanced-episodes[hidden] { display: none; }
 
-/* the play button in the middle (touch.ts), and how far two taps skipped */
-#enhanced-play {
+/* play and the skip buttons in the middle (touch.ts), and how far two taps skipped */
+.enhanced-middle {
     position: absolute; z-index: 0; top: 50%; left: 50%; width: 4.5rem; height: 4.5rem; margin: -2.25rem 0 0 -2.25rem; padding: 1.1rem;
     box-sizing: border-box; border-radius: 50%; color: var(--player-foreground-color, #fff); background: rgba(0, 0, 0, 0.45);
     transition: opacity 0.15s; -webkit-tap-highlight-color: transparent;
 }
-#enhanced-play svg { display: block; width: 100%; height: 100%; }
-#enhanced-play:active { background: rgba(0, 0, 0, 0.65); }
-#enhanced-play.away, [class*="overlayHidden"] > #enhanced-play { opacity: 0; pointer-events: none; }
+.enhanced-middle svg { display: block; width: 100%; height: 100%; }
+.enhanced-middle:active { background: rgba(0, 0, 0, 0.65); }
+#enhanced-back, #enhanced-on { width: 3.75rem; height: 3.75rem; margin: -1.875rem 0 0 -1.875rem; padding: 0.8rem; }
+#enhanced-back { left: calc(50% - min(20vw, 14rem)); }
+#enhanced-on { left: calc(50% + min(20vw, 14rem)); }
+.enhanced-middle.away, [class*="overlayHidden"] > .enhanced-middle { opacity: 0; pointer-events: none; }
 /* Stremio's own notes (speed, picture size) would cover it */
 html:is(.enhanced-device-phone, .enhanced-device-tablet) [class*="indicator-layer"] { top: 18% !important; bottom: auto !important; }
 .enhanced-skip {

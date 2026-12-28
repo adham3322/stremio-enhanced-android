@@ -49,10 +49,9 @@ const press = (target: Element) => { held = target; mouse("mousedown", target); 
 
 // through Stremio's own keys, so its settings and plugins count
 let step = 10;
-function skip(side: number, count: number) {
+function skip(side: number) {
     const key = side < 0 ? "ArrowLeft" : "ArrowRight";
     for (const type of ["keydown", "keyup"]) document.body.dispatchEvent(new KeyboardEvent(type, { key, code: key, bubbles: true, cancelable: true }));
-    showSkip(side, count);
 }
 
 let badge: HTMLElement | null = null;
@@ -68,7 +67,7 @@ function showSkip(side: number, count: number) {
 function onTap(e: MouseEvent) {
     const side = canSkip() ? sideOf(e.clientX, innerWidth) : 0, count = taps.add(side, e.timeStamp);
     clearTimeout(hiding);
-    if (count) skip(side, count);
+    if (count) { skip(side); showSkip(side, count); }
     else if (hadControls) hiding = setTimeout(hideControls, side ? DOUBLE : 0);
 }
 
@@ -132,36 +131,53 @@ function makeListButton() {
     };
 }
 
-/** A big play button in the middle, shown with the controls. It presses Stremio's own. */
+function makeButton(id: string, press: () => void) {
+    const button = document.createElement("div");
+    button.id = id;
+    button.className = "enhanced-middle";
+    button.setAttribute("role", "button");
+    button.addEventListener("click", (e) => { e.stopPropagation(); press(); });
+    return button;
+}
+
+// a round arrow with the seconds in it
+const skipIcon = (side: number) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
+    + `<path${side > 0 ? "" : ' transform="matrix(-1 0 0 1 24 0)"'} d="M12 4.5a8.5 8.5 0 1 0 8.5 8.5M12 4.5h4M13.5 1.5l3 3-3 3"/>`
+    + `<text x="12" y="15.6" text-anchor="middle" fill="currentColor" stroke="none" style="font-size: 7px; font-weight: 600">${step}</text></svg>`;
+
+/** Play and two skip buttons in the middle, shown with the controls, as in Stremio's own Android app. They press Stremio's own. */
 function setupButtons() {
     const placeList = makeListButton();
-    const button = document.createElement("div");
-    button.id = "enhanced-play";
-    button.setAttribute("role", "button");
-    button.addEventListener("click", (e) => { e.stopPropagation(); playButton()?.click(); });
+    const button = makeButton("enhanced-play", () => playButton()?.click());
+    const skips = [-1, 1].map((side) => makeButton(side < 0 ? "enhanced-back" : "enhanced-on", () => skip(side)));
+    const all = [button, ...skips];
 
     const update = () => {
         const own = playButton(), icon = own?.querySelector("svg"), box = playerBox();
-        const busy = !own || own.classList.contains("disabled") || !!openPlayerMenu()
-            || [...box!.querySelectorAll('[class*="buffering-layer"], [class*="error-layer"], [class*="next-video-popup"]')].some(hasSize);
-        button.classList.toggle("away", busy);
+        const shows = (layers: string) => [...box!.querySelectorAll(layers)].some(hasSize);
+        const covered = !own || !!openPlayerMenu() || shows('[class*="error-layer"], [class*="next-video-popup"]');
+        button.classList.toggle("away", covered || own.classList.contains("disabled") || shows('[class*="buffering-layer"]'));
+        // these stay while it loads: the next tap would miss them
+        for (const b of skips) b.classList.toggle("away", covered || !canSkip());
         placeList();
         if (!icon || !own) return;
         if (button.title !== own.title) button.title = own.title;
         if (button.innerHTML !== icon.outerHTML) button.innerHTML = icon.outerHTML;
     };
-    const watcher = new MutationObserver((changes) => { if (changes.some((c) => !button.contains(c.target))) update(); });
+    const drawSkips = () => skips.forEach((b, i) => { b.innerHTML = skipIcon(i ? 1 : -1); b.setAttribute("aria-label", `${i ? "+" : "-"}${step} s`); });
+    const watcher = new MutationObserver((changes) => { if (changes.some((c) => !all.some((b) => b.contains(c.target)))) update(); });
     let box: HTMLElement | null = null;
     setInterval(() => {
         const now = inPlayer() ? playerBox() : null;
         if (now === box) return;
         box = now;
         watcher.disconnect();
-        if (!box) return button.remove();
-        box.append(button);
+        if (!box) return all.forEach((b) => b.remove());
+        box.append(...all);
+        drawSkips();
         watcher.observe(box, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "title"] });
         update();
-        void (window as any).core?.getState("ctx").then((ctx: any) => { step = (ctx?.profile?.settings?.seekTimeDuration ?? 10000) / 1000; });
+        void (window as any).core?.getState("ctx").then((ctx: any) => { step = (ctx?.profile?.settings?.seekTimeDuration ?? 10000) / 1000; drawSkips(); });
     }, 250);
 }
 
