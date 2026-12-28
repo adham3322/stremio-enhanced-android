@@ -2,6 +2,7 @@
 @media (max-width: 720px) {
     #enhanced[data-list-columns] .enhanced-items-list, #enhanced #mods-list { grid-template-columns: minmax(0, 1fr) !important; }
     .enhanced-columns-toggle-btn, .enhanced-width-toggle-btn { display: none !important; }
+    .enhanced-toolbar-row:not(:has(button:not(.enhanced-icon-button))) { display: none !important; }
 }
 /* only the video shows in the small window */
 html.enhanced-android-pip body > * { visibility: hidden !important; }

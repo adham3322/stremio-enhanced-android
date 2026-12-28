@@ -45,3 +45,15 @@ export class Loads {
         this.loaded = this.sent = null;
     }
 }
+
+// SemVer order for our own versions: 0.1.0-beta.1 < 0.1.0-beta.2 < 0.1.0 < 0.1.1-beta.1
+export function isNewer(a: string, b: string): boolean {
+    const parts = (v: string) => {
+        const m = /^(\d+)\.(\d+)\.(\d+)(?:-([a-z]+)\.(\d+))?$/.exec(v);
+        return m && [Number(m[1]), Number(m[2]), Number(m[3]), m[4] ?? "~", Number(m[5] ?? 0)];
+    };
+    const x = parts(a), y = parts(b);
+    if (!x || !y) return false;
+    const i = x.findIndex((v, n) => v !== y[n]);
+    return i >= 0 && x[i] > y[i];
+}

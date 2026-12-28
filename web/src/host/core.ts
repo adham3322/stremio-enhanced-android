@@ -1,5 +1,7 @@
 // Stremio's shell player refuses every stream while no streaming server answers: on desktop one always runs, here it's optional.
 // It gets the address anyway, so direct links play. Torrents still say that the server is off, as that's read from its settings.
+import { boot } from "../native";
+
 const patched = new WeakSet<object>();
 
 export function keepServerAddress(core: any): any {
@@ -8,8 +10,11 @@ export function keepServerAddress(core: any): any {
     const getState = core.getState;
     core.getState = async (model: string) => {
         const state = await getState.call(core, model);
-        if (model !== "streaming_server" || !state || state.baseUrl || state.settings?.type !== "Err") return state;
-        return { ...state, baseUrl: state.selected?.transportUrl ?? null };
+        const address = state?.selected?.transportUrl;
+        if (model !== "streaming_server" || !address) return state;
+        // our own server says it's at the phone's network address, but answers only on this device
+        const own = state.settings?.type === "Ready" && address.startsWith(boot.app.server);
+        return own || (!state.baseUrl && state.settings?.type === "Err") ? { ...state, baseUrl: address } : state;
     };
     return core;
 }

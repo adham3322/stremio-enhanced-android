@@ -56,7 +56,7 @@ export function setupMobile() {
         if (!(e.target as HTMLElement).closest?.('a[href*="stremio.com/download"]')) return;
         e.preventDefault();
         e.stopPropagation();
-        location.hash = "#/settings/enhanced-streaming-server";
+        location.hash = "#/settings/enhanced/server";
     }, true);
 
     // a plugin or theme picked with "Add from a file"

@@ -3,6 +3,7 @@ import { STORAGE_KEYS } from "@enhanced/constants/index";
 import Helpers from "@enhanced/utils/Helpers";
 import { boot, tell } from "../native";
 import { showMessage } from "../host/dialog";
+import { isNewer } from "../host/values";
 
 const REPO = "t6fb3m59/stremio-enhanced-android";
 export const renderPatchNotesMarkdown = (s = "") => Helpers.escapeHtml(s);
@@ -10,13 +11,17 @@ export async function showPatchNotesModal() { tell("ui.open", `https://github.co
 
 export async function checkClientUpdate(byHand = false): Promise<boolean> {
     try {
-        const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`);
-        // no public release yet
-        if (res.status === 404) { if (byHand) await showMessage("Updates", "No newer version is available.", ["OK"]); return false; }
-        if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
-        const release = await res.json();
-        const version = String(release.tag_name).replace(/^v/, "");
-        if (!Helpers.isNewerVersion(version, boot.app.version.replace(/-.*/, ""))) {
+        const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=20`);
+        if (!res.ok && res.status !== 404) throw new Error(`GitHub answered ${res.status}`);
+        const releases: any[] = res.ok ? await res.json() : [];
+        // test versions are offered only to those already on one
+        const testing = boot.app.version.includes("-");
+        let release: any = null, version = boot.app.version;
+        for (const r of releases) {
+            const v = String(r.tag_name).replace(/^v/, "");
+            if ((testing || !r.prerelease) && isNewer(v, version)) { release = r; version = v; }
+        }
+        if (!release) {
             if (byHand) await showMessage("Updates", `You have the latest version (${boot.app.version}).`, ["OK"]);
             return false;
         }

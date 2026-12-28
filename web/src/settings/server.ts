@@ -7,7 +7,7 @@ export interface ServerStatus { enabled: boolean; state: "off" | "downloading" |
 export const checkServerJsUpdateAndSetup = async () => {};
 
 export async function reloadServer(): Promise<void> {
-    (window as any).services?.core?.transport?.dispatch({ action: "StreamingServer", args: { action: "Reload" } });
+    (window as any).core?.dispatch({ action: "StreamingServer", args: { action: "Reload" } });
 }
 
 const describe = (s: ServerStatus) => s.state === "running" ? `Running (Stremio's server ${s.version})`
@@ -35,11 +35,13 @@ export function buildServerCategoryContent(category: HTMLElement): void {
             await call("server.enable", v).catch((e) => showMessage("Streaming server", e.message, ["OK"]));
         },
     });
-    const status = document.createElement("div");
+    const restart = createButton({ label: "Restart", onClick: () => call("server.restart").catch((e) => showMessage("Streaming server", e.message, ["OK"])) });
+    const statusRow = createOptionRow({ label: "Status", description: "Off", content: restart });
+    const status = statusRow.querySelector(".enhanced-option-description") as HTMLElement;
     status.id = "android-server-status";
-    category.append(option.row, createOptionRow({ label: "Status", content: status }), createOptionRow({
+    category.append(option.row, statusRow, createOptionRow({
         label: "Another computer's server", description: "To use a server on your network instead, turn this one off and add its address in Settings, Streaming.",
-        content: createButton({ label: "Restart server", onClick: () => call("server.restart").catch((e) => showMessage("Streaming server", e.message, ["OK"])) }),
+        content: document.createElement("span"),
     }));
     shown = { status, set: option.setChecked };
     call<ServerStatus>("server.status").then((s) => { status.textContent = describe(s); option.setChecked(s.enabled); }, () => {});
