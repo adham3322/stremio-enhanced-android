@@ -2,7 +2,8 @@
 // a tap shows or hides the controls, two on a side skip, and holding speeds up
 import { hasSize, inPlayer, openPlayerMenu, playerBox } from "./player";
 
-const VIDEO = '[class*="video-container"]';
+// while it loads after a skip, another layer lies over it
+const VIDEO = '[class*="video-container"], [class*="buffering-layer"]';
 const STEPS = '[class*="stepper-"] [class*="button-"], [class*="live-sync"] [class*="button-"]';
 const HOLD = 150, DOUBLE = 300, MORE = 700;   // ms
 
