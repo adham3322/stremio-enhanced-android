@@ -1,11 +1,14 @@
 <h1><img src="assets/logo/logo.svg" width="48" align="absmiddle" alt=""> Stremio Enhanced Android</h1>
 
+> [!IMPORTANT]
+> **This is not the official Stremio Enhanced.** It's a separate, unofficial Android port by [LogicalKarma](https://github.com/t6fb3m59). [Stremio Enhanced](https://github.com/REVENGE977/stremio-enhanced) for the desktop is made by [REVENGE977](https://github.com/REVENGE977), who has no part in this app, and neither does Stremio. Please report problems with this app [here](https://github.com/t6fb3m59/stremio-enhanced-android/issues), not to them.
+
 [![CI](https://github.com/t6fb3m59/stremio-enhanced-android/actions/workflows/ci.yml/badge.svg)](https://github.com/t6fb3m59/stremio-enhanced-android/actions/workflows/ci.yml)
 [![License: AGPL v3+](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg)](LICENSE)
 
 > **Early versions (0.x).** Things may still change before 1.0. Each release lists its changes in the [changelog](CHANGELOG.md), and the app tells you about new ones. If something breaks or feels off, please [open an issue](https://github.com/t6fb3m59/stremio-enhanced-android/issues).
 
-[Stremio Enhanced](https://github.com/REVENGE977/stremio-enhanced) for Android: Stremio with plugins and themes, on your phone, tablet or TV. This is an unofficial port. It isn't made or endorsed by Stremio or by Stremio Enhanced's author.
+Stremio with plugins and themes, on your phone, tablet or TV.
 
 ![Three phone screens: the installed plugins, StremioSync's menu for watching together, and StremioMAL's menu on a title page](docs/screenshot.png)
 

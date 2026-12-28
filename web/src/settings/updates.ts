@@ -37,7 +37,7 @@ export async function checkClientUpdate(byHand = false): Promise<boolean> {
 
 export function buildUpdatesCategoryContent(category: HTMLElement): void {
     category.appendChild(createOptionRow({
-        label: `Version ${boot.app.version}`, description: "An unofficial Android port of Stremio Enhanced. Not affiliated with Stremio.",
+        label: `Version ${boot.app.version}`, description: "An unofficial Android port by LogicalKarma. Not made by Stremio or by the author of Stremio Enhanced.",
         content: createButton({ label: "Check for updates", onClick: () => void checkClientUpdate(true) }),
     }));
     category.appendChild(createToggleOption({
