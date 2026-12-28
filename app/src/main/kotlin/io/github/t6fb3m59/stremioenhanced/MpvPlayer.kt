@@ -1,6 +1,8 @@
 package io.github.t6fb3m59.stremioenhanced
 
 import android.content.Context
+import android.media.MediaCodecList
+import android.media.MediaFormat
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -24,6 +26,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
     @Volatile private var sentTime = -1.0
     @Volatile private var sentAt = 0L
     @Volatile private var hidden = true
+    @Volatile private var hdr: String? = null   // see keepHdr
     @Volatile var paused = true; private set
     private var video = "auto"
 
@@ -45,6 +48,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         mpv.addLogObserver(this)
         mpv.addObserver(this)
         observe("pause")
+        mpv.observeProperty(GAMMA, MPVLib.MpvFormat.MPV_FORMAT_STRING)
     }
 
     private fun run(what: () -> Unit) = worker.submit { try { what() } catch (e: Exception) { Log.w("MpvPlayer", e) } }
@@ -92,12 +96,39 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         try { done.get(2, TimeUnit.SECONDS) } catch (_: TimeoutException) { Log.w("MpvPlayer", "mpv still uses the surface") }
     }
 
+    /** Files Android's decoders have trouble with. */
+    private fun decoderFixes() { run {
+        if (mpv.getPropertyString("hwdec") == "no") return@run
+        fun track(name: String) = mpv.getPropertyString("current-tracks/video/$name")
+        // Dolby Vision from UHD discs has two layers. mpv keeps frames back to pair them, and a decoder tied to the surface runs out
+        if (track("dolby-vision-profile") == "7") mpv.setPropertyString("file-local-options/hwdec", "mediacodec-copy")
+        // the Pixel's AV1 decoder leaves the last rows green
+        val height = track("demux-h")?.toIntOrNull() ?: 0
+        if (track("codec") == "av1" && height % 16 != 0 && googleAv1)
+            mpv.setPropertyString("file-local-options/video-crop", "${track("demux-w")}x${height - 10}+0+0")
+    } }
+    private val googleAv1 by lazy {
+        MediaCodecList(MediaCodecList.REGULAR_CODECS).findDecoderForFormat(MediaFormat.createVideoFormat("video/av01", 1920, 1080))?.startsWith("c2.google.av1") == true
+    }
+
+    /** The same decoder takes turns saying HDR and SDR as a film starts, and may end on SDR, which looks pale. HDR it is, then. */
+    private fun keepHdr(gamma: String) {
+        if (hdr == null && (gamma == "pq" || gamma == "hlg")) run {
+            if (hdr != null || mpv.getPropertyString("current-tracks/video/codec") != "av1") return@run
+            hdr = gamma
+            mpv.setPropertyString("file-local-options/vf", "format:gamma=$gamma")
+        }
+    }
+
+    /** Stremio's HDR label goes by what the decoder said last. */
+    private fun withHdr(params: String) = hdr?.let { params.replace("\"gamma\":\"bt.1886\"", "\"gamma\":\"$it\"") } ?: params
+
     private fun report(o: JSONObject) { main.post { send(o) } }
 
     override fun event(eventId: Int) {
         val type = when (eventId) {
-            MpvEvent.MPV_EVENT_START_FILE -> "start"
-            MpvEvent.MPV_EVENT_FILE_LOADED -> "loaded"
+            MpvEvent.MPV_EVENT_START_FILE -> { hdr = null; "start" }
+            MpvEvent.MPV_EVENT_FILE_LOADED -> { decoderFixes(); "loaded" }
             MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> "restart"
             else -> return
         }
@@ -107,8 +138,9 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         sentTime = -1.0
         report(JSONObject().put("type", "end").put("reason", reason).put("error", errorText(error)))
     }
-    override fun eventProperty(property: String) = report(JSONObject().put("type", "prop").put("name", property).put("value", JSONObject.NULL))
+    override fun eventProperty(property: String) = if (property == GAMMA) Unit else report(JSONObject().put("type", "prop").put("name", property).put("value", JSONObject.NULL))
     override fun eventProperty(property: String, value: String) {
+        if (property == GAMMA) return keepHdr(value)
         if (hidden && property == "vid") return
         if (property == "time-pos") {
             // changes with every frame: the page needs it a few times a second, and at once after a seek
@@ -118,7 +150,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
             sentAt = now; sentTime = time
         }
         if (property == "pause") { paused = value == "yes"; sentAt = 0 }
-        report(JSONObject().put("type", "prop").put("name", property).put("value", value))
+        report(JSONObject().put("type", "prop").put("name", property).put("value", if (property == "video-params") withHdr(value) else value))
     }
 
     override fun logMessage(prefix: String, level: Int, text: String) {
@@ -141,4 +173,6 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
             "-----BEGIN CERTIFICATE-----\n${encoder.encodeToString(store.getCertificate(it).encoded)}\n-----END CERTIFICATE-----\n"
         })
     }
+
+    private companion object { const val GAMMA = "video-dec-params/gamma" }
 }
