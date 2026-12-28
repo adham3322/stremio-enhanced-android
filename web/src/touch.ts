@@ -1,6 +1,6 @@
 // Stremio's player is made for a mouse: a click pauses, and two go full screen. For a finger it works like other phone players:
 // a tap shows or hides the controls, two on a side skip, and holding speeds up
-import { hasSize, inPlayer, openPlayerMenu, playerBox } from "./player";
+import { closePlayerMenu, hasSize, inPlayer, openPlayerMenu, playerBox } from "./player";
 
 // while it loads after a skip, another layer lies over it
 const VIDEO = '[class*="video-container"], [class*="buffering-layer"]';
@@ -114,27 +114,18 @@ function setupGestures() {
     }, true);
 }
 
-const LIST = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
-    + '<rect x="3" y="4.5" width="5" height="5" rx="1"/><rect x="3" y="14.5" width="5" height="5" rx="1"/><path d="M12.5 5.5H21M12.5 8.5H21M12.5 15.5H21M12.5 18.5H21"/></svg>';
+const CLOSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l16 16M20 4L4 20"/></svg>';
 
-/** The episodes open from the top right corner, as in Stremio's own Android app, and not from an arrow on the edge. */
-function makeListButton() {
-    const arrow = () => playerBox()?.querySelector<HTMLElement>('[class*="side-drawer-button-layer"]');
+/** The menus shown as a sheet get a close button (mobile.css), as Stremio's subtitles menu has. */
+function addClose(menu: Element) {
+    if (menu.querySelector(":scope > .enhanced-close")) return;
     const button = document.createElement("div");
-    button.id = "enhanced-episodes";
+    button.className = "enhanced-close";
     button.setAttribute("role", "button");
-    button.setAttribute("aria-label", "Episodes");
-    button.innerHTML = LIST;
-    button.addEventListener("click", (e) => { e.stopPropagation(); arrow()?.click(); });
-    return () => {
-        const nav = playerBox()?.querySelector('[class*="nav-bar-layer"]');
-        const bar = nav?.querySelector('[class*="player-actions-"]'), back = nav?.querySelector('[class*="player-button-"]');
-        button.hidden = !arrow();
-        if (!bar || !back || bar.lastElementChild === button) return;
-        button.className = back.className;
-        button.firstElementChild!.setAttribute("class", back.querySelector("svg")?.getAttribute("class") ?? "");
-        bar.append(button);
-    };
+    button.setAttribute("aria-label", "Close");
+    button.innerHTML = CLOSE;
+    button.addEventListener("click", (e) => { e.stopPropagation(); closePlayerMenu(); });
+    menu.append(button);
 }
 
 function makeButton(id: string, press: () => void) {
@@ -153,7 +144,6 @@ const skipIcon = (side: number) => '<svg viewBox="0 0 24 24" fill="none" stroke=
 
 /** Play and two skip buttons in the middle, shown with the controls, as in Stremio's own Android app. They press Stremio's own. */
 function setupButtons() {
-    const placeList = makeListButton();
     const button = makeButton("enhanced-play", () => playButton()?.click());
     const skips = [-1, 1].map((side) => makeButton(side < 0 ? "enhanced-back" : "enhanced-on", () => skip(side)));
     const all = [button, ...skips];
@@ -161,11 +151,11 @@ function setupButtons() {
     const update = () => {
         const own = playButton(), icon = own?.querySelector("svg"), box = playerBox();
         const shows = (layers: string) => [...box!.querySelectorAll(layers)].some(hasSize);
+        box!.querySelectorAll('[class*="menu-layer"]:not([class*="next-video-popup"])').forEach(addClose);
         const covered = !own || !!openPlayerMenu() || shows('[class*="error-layer"], [class*="next-video-popup"]');
         button.classList.toggle("away", covered || own.classList.contains("disabled") || shows('[class*="buffering-layer"]'));
         // these stay while it loads: the next tap would miss them
         for (const b of skips) b.classList.toggle("away", covered || !canSkip());
-        placeList();
         if (!icon || !own) return;
         if (button.title !== own.title) button.title = own.title;
         if (button.innerHTML !== icon.outerHTML) button.innerHTML = icon.outerHTML;

@@ -20,7 +20,7 @@
 html.enhanced-device-tv :is([class*="player-button-"],
     [class*="horizontal-nav-bar-container-"] [class*="buttons-container-"] > [class*="button-container-"]:not([class*="menu-button"], #stremiosync-dock)) { display: none !important; }
 /* the player always fills a phone's screen */
-html.enhanced-device-phone [class*="player-actions-"] [class*="player-button-"]:not(#enhanced-episodes) { display: none !important; }
+html.enhanced-device-phone [class*="player-actions-"] [class*="player-button-"] { display: none !important; }
 /* the cast button, by its picture: it has no name */
 html.enhanced-no-cast [class*="control-bar-button-"]:has(path[d^="M91.54 104c-26.29"]) { display: none !important; }
 /* settings for a window, a keyboard and Discord on the same computer */
@@ -30,28 +30,57 @@ html.enhanced-android [class*="group-"]:has([data-row="quit"], [data-row="discor
 /* see-through with a blur, which can't reach a film drawn under the page */
 [class*="player-container"] > [class*="side-drawer-layer"] { background-color: var(--modal-background-color) !important; }
 
-/* the list button in the top right corner (touch.ts) stands in for the arrow on the edge and Stremio's own episodes button */
+/* as in Stremio's Android app: the episodes open from the bottom bar and not from an arrow on the edge,
+   play is in the middle (touch.ts), and the volume is on the device's own buttons */
 html:is(.enhanced-device-phone, .enhanced-device-tablet) :is([class*="side-drawer-button-layer"],
-    [class*="control-bar-button-"]:has(path[d^="M498.9 158.06"])) { display: none !important; }
-#enhanced-episodes[hidden] { display: none; }
+    [class*="control-bar-buttons-container-"] > [class*="control-bar-button-"]:is(:first-child, :has(+ [class*="spacing-"]), :has(+ [class*="volume-slider-"])),
+    [class*="control-bar-buttons-container-"] > [class*="volume-slider-"]) { display: none !important; }
+
+/* speed, audio and the other small menus open as a sheet on the side, like Stremio's own subtitles menu on a phone.
+   The same screens as there: SUBTITLES_PANEL_QUERY in its player */
+.enhanced-close { display: none; }
+@media (orientation: landscape) and (max-width: 1000px) and (max-height: 500px) {
+    html.enhanced-device-phone [class*="player-container"] > [class*="menu-layer"]:is([class*="speed-menu"], [class*="audio-menu"], [class*="options-menu"], [class*="statistics-menu"], [class*="cast-devices-menu"]) {
+        top: 0; right: 0; bottom: 0; left: auto; width: 25.7rem; max-width: 100%; max-height: none; box-sizing: border-box;
+        padding: 1rem calc(1rem + var(--safe-area-inset-right, 0px)) 1rem 1rem; border-radius: 1.5rem 0 0 1.5rem; backdrop-filter: none;
+        animation: enhanced-sheet 0.2s ease-out;
+    }
+    .enhanced-close {
+        position: absolute; z-index: 1; top: 1rem; right: calc(1rem + var(--safe-area-inset-right, 0px)); display: block;
+        width: 3.5rem; height: 3.5rem; padding: 0.95rem; box-sizing: border-box; color: var(--foreground-color-primary); cursor: pointer;
+    }
+    .enhanced-close svg { display: block; width: 100%; height: 100%; }
+    .enhanced-close:active { opacity: 0.6; }
+    html.enhanced-device-phone [class*="menu-layer"]:is([class*="speed-menu"], [class*="audio-menu"], [class*="statistics-menu"]) :is([class*="title-"]:not([class*="speed-title-"]), [class*="header-"]) {
+        padding: 0 4rem 0 1rem; font-size: 1.2rem; line-height: 3.5rem; text-align: left;
+    }
+    html.enhanced-device-phone [class*="audio-menu-"] > [class*="container-"] { width: 100%; max-height: none; }
+    html.enhanced-device-phone [class*="audio-menu-"] [class*="list-"] { padding: 0.5rem 0 1rem; }
+    /* the first row leaves room for the close button */
+    html.enhanced-device-phone [class*="options-menu"] [class*="option-container-"]:first-child { margin-right: 4rem; }
+    html.enhanced-device-phone [class*="speed-menu"] [class*="options-container-"] { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; padding: 1rem 0 0; }
+    html.enhanced-device-phone [class*="speed-button-"] { padding: 0; line-height: 3.5rem; }
+    html.enhanced-device-phone [class*="speed-title-"] { font-size: 1.6rem; }
+}
+@keyframes enhanced-sheet { from { transform: translateX(100%); } }
 
 /* play and the skip buttons in the middle (touch.ts), and how far two taps skipped */
 .enhanced-middle {
-    position: absolute; z-index: 0; top: 50%; left: 50%; width: 4.5rem; height: 4.5rem; margin: -2.25rem 0 0 -2.25rem; padding: 1.1rem;
-    box-sizing: border-box; border-radius: 50%; color: var(--player-foreground-color, #fff); background: rgba(0, 0, 0, 0.45);
+    position: absolute; z-index: 0; top: 50%; left: 50%; width: 4.5rem; height: 4.5rem; margin: -2.25rem 0 0 -2.25rem; padding: 0.6rem;
+    box-sizing: border-box; border-radius: 0.75rem; color: var(--player-foreground-color, #fff); filter: drop-shadow(0 0 0.3rem rgba(0, 0, 0, 0.6));
     transition: opacity 0.15s; -webkit-tap-highlight-color: transparent;
 }
 .enhanced-middle svg { display: block; width: 100%; height: 100%; }
-.enhanced-middle:active { background: rgba(0, 0, 0, 0.65); }
-#enhanced-back, #enhanced-on { width: 3.75rem; height: 3.75rem; margin: -1.875rem 0 0 -1.875rem; padding: 0.8rem; }
+.enhanced-middle:active { opacity: 0.6; }
+#enhanced-back, #enhanced-on { width: 3.75rem; height: 3.75rem; margin: -1.875rem 0 0 -1.875rem; padding: 0.6rem; }
 #enhanced-back, .enhanced-skipped.back { left: calc(50% - min(20vw, 14rem)); }
 #enhanced-on, .enhanced-skipped.on { left: calc(50% + min(20vw, 14rem)); }
 .enhanced-middle.away, [class*="overlayHidden"] > .enhanced-middle { opacity: 0; pointer-events: none; }
 /* Stremio's own notes (speed, picture size) would cover it */
 html:is(.enhanced-device-phone, .enhanced-device-tablet) [class*="indicator-layer"] { top: 18% !important; bottom: auto !important; }
 .enhanced-skipped {
-    position: absolute; z-index: 0; top: 50%; padding: 0.7rem 1.1rem; border-radius: 2rem; transform: translate(-50%, -50%); pointer-events: none;
-    font-size: 1.2rem; font-weight: 600; white-space: nowrap; color: var(--player-foreground-color, #fff); background: rgba(0, 0, 0, 0.6);
+    position: absolute; z-index: 0; top: 50%; transform: translate(-50%, -50%); pointer-events: none;
+    font-size: 1.2rem; font-weight: 600; white-space: nowrap; color: var(--player-foreground-color, #fff); text-shadow: 0 0 0.3rem rgba(0, 0, 0, 0.8);
     animation: enhanced-skipped 0.8s ease-out forwards;
 }
 @keyframes enhanced-skipped { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
