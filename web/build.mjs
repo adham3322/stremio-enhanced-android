@@ -50,5 +50,5 @@ await build({
     bundle: true, format: "iife", platform: "browser", target: "chrome111",
     inject: [join(WEB, "src/shims/globals.ts")],
     define: { __dirname: '""' },
-    loader: { ".css": "text" }, charset: "utf8", legalComments: "eof", logLevel: "info", plugins: [android],
+    loader: { ".css": "text", ".svg": "text" }, charset: "utf8", legalComments: "eof", logLevel: "info", plugins: [android],
 });

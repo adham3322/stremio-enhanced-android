@@ -3,6 +3,7 @@ import { setupApp } from "./host/app";
 import { setupCore } from "./host/core";
 import { setupFetch } from "./host/fetch";
 import { setupMpv } from "./host/mpv";
+import { setupLogo } from "./logo";
 import { adaptSettings, setupMobile } from "./mobile";
 import { contextBridge, webFrame } from "./shims/electron";
 import { STORAGE_KEYS } from "@enhanced/constants/index";
@@ -35,7 +36,7 @@ function start() {
     setupMpvShellBridge();
     setupMpvPlaybackState();
     exposePipBridge();
-    document.addEventListener("DOMContentLoaded", () => setupTransparencyBridge(), { once: true });
+    document.addEventListener("DOMContentLoaded", () => { document.documentElement.classList.add("enhanced-android"); setupLogo(); setupTransparencyBridge(); }, { once: true });
 
     // upstream follows the address through hashchange, which history calls don't fire
     void webFrame.executeJavaScript(`
@@ -49,6 +50,7 @@ function start() {
         });
     `);
     contextBridge.exposeInMainWorld("StremioEnhancedAPI", {
+        platform: "android",   // how plugins know: see docs/plugins.md
         ...alertAPI, ...settingsAPI, ...pluginLogger, ...applyThemeAPI, ...pluginPlayerAPI, ...downloadsAPI,
     });
 

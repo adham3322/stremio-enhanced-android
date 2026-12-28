@@ -35,7 +35,7 @@ It installs next to the official Stremio app. To update, install the newer APK o
 2. Plugins, themes and the marketplace are in Settings, under Stremio Enhanced. To use a plugin file you downloaded, go to Plugins and press **Add from a file**.
 3. If you also have the official Stremio app, Android may open `stremio://` links there. To have addon installs and plugin sign-ins come back to this app, use **Open links in this app** in Settings, General.
 
-More in [docs/how-it-works.md](docs/how-it-works.md) and [docs/troubleshooting.md](docs/troubleshooting.md).
+More in [docs/how-it-works.md](docs/how-it-works.md), [docs/plugins.md](docs/plugins.md) (for plugin and theme authors) and [docs/troubleshooting.md](docs/troubleshooting.md).
 
 ## What's different from the desktop
 

@@ -2,14 +2,24 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { load } from "./bundle.mjs";
 
-const { keepServerAddress } = await load("host/core.ts");
-const server = (o) => keepServerAddress({ getState: async (model) => ({ model, selected: { transportUrl: "http://127.0.0.1:11470/" }, baseUrl: null, ...o }) });
+const { keepServerAddress, useOwnServer } = await load("host/core.ts");
+const server = (o) => keepServerAddress({ getState: async (model) => ({ model, selected: { transportUrl: "http://127.0.0.1:11480/" }, baseUrl: null, ...o }) });
 
 test("direct links get an address while the server is off", async () => {
-    assert.equal((await server({ settings: { type: "Err" } }).getState("streaming_server")).baseUrl, "http://127.0.0.1:11470/");
+    assert.equal((await server({ settings: { type: "Err" } }).getState("streaming_server")).baseUrl, "http://127.0.0.1:11480/");
     assert.equal((await server({ settings: { type: "Loading" } }).getState("streaming_server")).baseUrl, null);
     assert.equal((await server({ settings: { type: "Err" } }).getState("player")).baseUrl, null);
-    assert.equal((await server({ settings: { type: "Ready" }, baseUrl: "http://192.0.2.1:11470/", selected: { transportUrl: "http://192.0.2.1:11470/" } }).getState("streaming_server")).baseUrl, "http://192.0.2.1:11470/");
+    assert.equal((await server({ settings: { type: "Ready" }, baseUrl: "http://192.0.2.1:11480/", selected: { transportUrl: "http://192.0.2.1:11480/" } }).getState("streaming_server")).baseUrl, "http://192.0.2.1:11480/");
     // the phone's own server
-    assert.equal((await server({ settings: { type: "Ready" }, baseUrl: "http://192.0.2.9:11470/" }).getState("streaming_server")).baseUrl, "http://127.0.0.1:11470/");
+    assert.equal((await server({ settings: { type: "Ready" }, baseUrl: "http://192.0.2.9:11480/" }).getState("streaming_server")).baseUrl, "http://127.0.0.1:11480/");
+});
+
+test("Stremio's usual server address becomes ours, any other stays", async () => {
+    const sent = [];
+    const core = (streamingServerUrl) => ({ getState: async () => ({ profile: { settings: { streamingServerUrl, volume: 50 } } }), dispatch: async (a) => { sent.push(a.args.args); } });
+    await useOwnServer(core("http://127.0.0.1:11480/"));
+    await useOwnServer(core("http://192.0.2.1:11470/"));
+    assert.equal(sent.length, 0);
+    await useOwnServer(core("http://127.0.0.1:11470/"));
+    assert.deepEqual(sent, [{ streamingServerUrl: "http://127.0.0.1:11480/", volume: 50 }]);
 });

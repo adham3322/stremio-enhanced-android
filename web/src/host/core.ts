@@ -19,7 +19,21 @@ export function keepServerAddress(core: any): any {
     return core;
 }
 
+// Stremio's usual address may belong to its own app, which answers nothing while Android has it paused. Ours is another port
+const USUAL = /^http:\/\/(127\.0\.0\.1|localhost):11470\/?$/;
+
+export async function useOwnServer(core: any) {
+    const settings = (await core.getState("ctx"))?.profile?.settings;
+    if (!USUAL.test(settings?.streamingServerUrl ?? "")) return;
+    await core.dispatch({ action: "Ctx", args: { action: "UpdateSettings", args: { ...settings, streamingServerUrl: `${boot.app.server}/` } } });
+}
+
 export function setupCore() {
-    let core: any;
-    Object.defineProperty(window, "core", { configurable: true, enumerable: true, get: () => core, set: (v) => { core = keepServerAddress(v); } });
+    let core: any, onEvent: any;
+    const check = () => { if (core) useOwnServer(core).catch((e) => console.warn(`[Android] server address: ${e.message}`)); };
+    Object.defineProperty(window, "core", { configurable: true, enumerable: true, get: () => core, set: (v) => { core = keepServerAddress(v); check(); } });
+    // signing out brings the usual address back
+    Object.defineProperty(window, "onCoreEvent", { configurable: true, enumerable: true, get: () => onEvent, set: (v) => {
+        onEvent = typeof v !== "function" ? v : (e: any) => { v(e); if (e?.name === "NewState" && e.args?.includes?.("ctx")) check(); };
+    } });
 }

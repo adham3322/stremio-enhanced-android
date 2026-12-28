@@ -2,6 +2,20 @@
 
 All notable changes to this project are listed here. Versions follow [SemVer](https://semver.org); the release notes on GitHub carry the details.
 
+## Unreleased
+
+Added:
+
+- Plugins and themes can tell that they're on Android: `window.StremioEnhancedAPI.platform`, and the class `enhanced-android` on the page. A plugin can also close its own panel on the back button. See [docs/plugins.md](docs/plugins.md).
+
+Changed:
+
+- The logo inside the app is our own, with versions for Christmas, New Year, Valentine's Day, Easter, the solstice and Halloween that follow Stremio's seasons.
+
+Fixed:
+
+- Nothing played while Stremio's own app was installed and paused in the background. The streaming server now has a port of its own, 11480.
+
 ## 0.1.0-beta.1 (2026-12-28)
 
 Added:

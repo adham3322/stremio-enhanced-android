@@ -1,0 +1,39 @@
+# Plugins and themes on Android
+
+Plugins and themes made for the desktop run here unchanged. This page is for authors who want theirs to fit a phone too.
+
+## Is this Android?
+
+| Where | How |
+|---|---|
+| Plugin | `window.StremioEnhancedAPI?.platform === "android"` |
+| Theme, or a plugin's CSS | the class `enhanced-android` on `<html>` |
+
+Both are there before any plugin starts, and neither exists on desktop. Keep the `window.` in front: the plain `StremioEnhancedAPI` a plugin gets is Stremio Enhanced's own copy, which only has the parts it knows.
+
+## What to ask instead, most of the time
+
+A tablet is Android with a lot of room, and a desktop window can be narrow. So for the layout, ask about the space and the pointer:
+
+- `@media (max-width: 640px)`: a phone held upright. It's about 410 pixels wide.
+- `@media (max-height: 500px)`: a phone on its side, as in the player. About 890 by 410 pixels, so tall panels don't fit.
+- `@media (hover: none)`: a touch screen. Whatever only shows on hover can't be reached. Fingers need targets of about 44 pixels.
+- Text fields with less than 16 pixels of text are hard to read and to hit.
+
+Use the platform for what the app does differently: there are no files to open in a file manager, no window to resize, and no keyboard shortcuts.
+
+## The back button
+
+If your plugin has a panel or a menu open, the phone's back button should close it. The app asks first, and does nothing itself if you say you handled it:
+
+```js
+window.addEventListener("enhanced-android-back", (e) => {
+    if (e.defaultPrevented || !panelIsOpen()) return;
+    e.preventDefault();
+    closePanel();
+});
+```
+
+It never fires on desktop, so no check is needed.
+
+In picture-in-picture, `<html>` also has the class `enhanced-android-pip`, and everything but the video is hidden.

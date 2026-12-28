@@ -47,6 +47,8 @@ export function setupMobile() {
     on("back", () => {
         const modals = document.querySelectorAll<HTMLElement>(".enhanced-modal-backdrop");
         if (modals.length) return void modals[modals.length - 1].dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        // a plugin with something open closes that instead
+        if (!window.dispatchEvent(new CustomEvent("enhanced-android-back", { cancelable: true }))) return;
         const atHome = /^#?\/?(\?.*)?$/.test(location.hash);
         if (atHome || history.length <= 1) tell("ui.quit"); else history.back();
     });
