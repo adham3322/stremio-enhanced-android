@@ -18,6 +18,10 @@ Stremio's page has a player for its desktop app, where the video is drawn by mpv
 
 mpv uses the phone's hardware decoder and falls back to software by itself. If a video looks wrong, pick software in Settings, Player.
 
+When the connection drops, mpv gives up on the file. The app then opens it again where it was, as soon as the phone has a network again. If the phone is online and the stream still can't be reached, it tries for about a minute. Switching between Wi-Fi and mobile data works the same way.
+
+Pausing from outside the page (lock screen, headset, picture-in-picture, unplugged headphones, a call) goes through Stremio's own controls, so plugins such as StremioSync see it.
+
 ## Torrents
 
 Torrents need Stremio's streaming server, `server.js`. It's made for Node.js, so the app includes Stremio's build of Node for Android. When you turn on **Play torrents on this device**, the app downloads `server.js` from Stremio, checks that it's the exact file this version was tested with, and runs it in a process of its own. A crash there doesn't take the app down. The server only listens on the phone itself.
@@ -37,4 +41,4 @@ Uninstalling the app removes all of it.
 
 ## Updates
 
-The app looks at this repository's releases on GitHub and tells you when there's a newer one. Installing it is up to you. Pre-releases are only offered if you're on one.
+The app looks at this repository's releases on GitHub and tells you when there's a newer one. Installing it is up to you, by hand or with [Obtainium](obtainium.md). Pre-releases are only offered if you're on one.

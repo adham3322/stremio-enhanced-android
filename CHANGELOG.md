@@ -7,6 +7,7 @@ All notable changes to this project are listed here. Versions follow [SemVer](ht
 Added:
 
 - Plugins and themes can tell that they're on Android: `window.StremioEnhancedAPI.platform`, and the class `enhanced-android` on the page. A plugin can also close its own panel on the back button. See [docs/plugins.md](docs/plugins.md).
+- A guide for installing and updating with [Obtainium](docs/obtainium.md).
 
 Changed:
 

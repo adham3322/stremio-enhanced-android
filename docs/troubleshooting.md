@@ -14,6 +14,8 @@
 
 **A video doesn't start.** Try another stream first. If none work, check whether the same stream plays on another device.
 
+**The film stopped when the connection dropped.** It goes on by itself once the phone is online again. If the stream can't be reached for about a minute after that, open it again: Stremio remembers where you were.
+
 **The sound stops when I leave the app.** Turn on **Keep playing in the background** in Settings, Player. If it still stops after a while, turn off battery optimization for the app in Android's settings.
 
 **A plugin doesn't work or looks wrong.** Turn it off and on again, then restart the app. Some plugins are made for a wide screen and a mouse: tell the plugin's author, and mention that you use Android.
