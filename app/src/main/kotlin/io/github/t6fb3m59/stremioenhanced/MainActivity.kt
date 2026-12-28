@@ -215,6 +215,7 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
                 true
             }
             "page.use" -> { versions.use(a.getString(0).ifEmpty { null }); bridge.refresh(); web.loadUrl(HOME) }
+            "app.notice" -> return reply.send(assets.open("legal/NOTICE").bufferedReader().readText(), null)
             "ui.open" -> openOutside(a.getString(0))
             "ui.quit" -> moveTaskToBack(true)
             "ui.pickMod" -> pickMod()

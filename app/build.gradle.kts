@@ -62,6 +62,7 @@ android {
     splits { abi { isEnable = true; reset(); include(*abis); isUniversalApk = false } }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }
     sourceSets["main"].jniLibs.directories.add("${layout.buildDirectory.get()}/node/bin")
+    sourceSets["main"].assets.directories.add("${layout.buildDirectory.get()}/licenses")
     // use libmpv's copy of the C++ library: an older one crashes the app
     packaging { jniLibs { useLegacyPackaging = true } }
     buildFeatures { buildConfig = true }
@@ -108,4 +109,10 @@ val webBundle = tasks.register<Exec>("webBundle") {
     workingDir = web
     commandLine("node", "build.mjs")
 }
-tasks.named("preBuild") { dependsOn(unpackNode, webBundle) }
+// the APK carries the licenses of everything in it
+val licenses = tasks.register<Sync>("licenses") {
+    from(rootProject.file("LICENSE"), rootProject.file("NOTICE"))
+    from(rootProject.file("licenses")) { into("licenses") }
+    into(layout.buildDirectory.dir("licenses/legal"))
+}
+tasks.named("preBuild") { dependsOn(unpackNode, webBundle, licenses) }

@@ -23,8 +23,7 @@ libmpv-android (mpv for Android, with FFmpeg)
 https://github.com/jarnedemeulemeester/libmpv-android
 
 The library's own code is under the MIT License. The compiled libraries in the APK are under the
-GNU General Public License, version 3 or later (https://www.gnu.org/licenses/gpl-3.0.txt), and
-include:
+GNU General Public License, version 3 or later (licenses/GPL-3.0-or-later.txt), and include:
 
   mpv            GPL-2.0-or-later      https://mpv.io
   FFmpeg         GPL-3.0-or-later      https://ffmpeg.org
@@ -41,7 +40,7 @@ include:
   dav1d          BSD-2-Clause          https://code.videolan.org/videolan/dav1d
   libxml2        MIT                   https://gitlab.gnome.org/GNOME/libxml2
 
-Their source code, versions and build scripts are in the libmpv-android repository, at the tag of
+The LGPL is in licenses/LGPL-2.1-or-later.txt. Their source code, versions and build scripts are in the libmpv-android repository, at the tag of
 the version named in gradle/libs.versions.toml.
 
 ------------------------------------------------------------------------------
@@ -81,8 +80,8 @@ OkHttp and Okio                          https://github.com/square/okhttp
 AndroidX (Activity, WebKit and others)   https://developer.android.com/jetpack/androidx
 Kotlin standard library                  https://kotlinlang.org
 
-Licensed under the Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
+Licensed under the Apache License, Version 2.0 (licenses/Apache-2.0.txt)
 
 ------------------------------------------------------------------------------
 Not included: Stremio's streaming server (server.js) is closed source. The app downloads it from
-Stremio when the user turns it on, and keeps it up to date. It is not part of this repository or of the APK.
+Stremio when it first starts, and keeps it up to date. It is not part of this repository or of the APK.

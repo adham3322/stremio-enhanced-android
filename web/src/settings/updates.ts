@@ -1,7 +1,7 @@
 import { createButton, createOptionRow, createToggleOption } from "@enhanced/components/ui-controls/uiControls";
 import { STORAGE_KEYS } from "@enhanced/constants/index";
 import Helpers from "@enhanced/utils/Helpers";
-import { boot, tell } from "../native";
+import { boot, call, tell } from "../native";
 import { showMessage } from "../host/dialog";
 import { isNewer } from "../host/values";
 import { createVersionOption } from "./pageVersion";
@@ -35,6 +35,11 @@ export async function checkClientUpdate(byHand = false): Promise<boolean> {
     }
 }
 
+async function showLicenses(): Promise<void> {
+    const answer = await showMessage("Licenses", (await call<string>("app.notice")).replace(/\n-+\n/g, "\n\n"), ["OK", "Source code"]);
+    if (answer === 1) tell("ui.open", `https://github.com/${REPO}`);
+}
+
 export function buildUpdatesCategoryContent(category: HTMLElement): void {
     category.appendChild(createOptionRow({
         label: `Version ${boot.app.version}`, description: "An unofficial Android port by LogicalKarma. Not made by Stremio or by the author of Stremio Enhanced.",
@@ -45,4 +50,8 @@ export function buildUpdatesCategoryContent(category: HTMLElement): void {
         onChange: (v: boolean) => localStorage.setItem(STORAGE_KEYS.CHECK_UPDATES_ON_STARTUP, String(v)),
     }).row);
     category.appendChild(createVersionOption());
+    category.appendChild(createOptionRow({
+        label: "Licenses", description: "This app is free software under the GNU AGPL, version 3 or later. It includes work from other projects.",
+        content: createButton({ label: "Show", onClick: showLicenses }),
+    }));
 }
