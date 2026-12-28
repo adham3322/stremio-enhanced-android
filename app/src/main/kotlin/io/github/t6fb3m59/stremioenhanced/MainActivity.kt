@@ -3,6 +3,7 @@ package io.github.t6fb3m59.stremioenhanced
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.PictureInPictureParams
+import android.app.PictureInPictureUiState
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.ClipData
@@ -13,6 +14,7 @@ import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.Rect
 import android.icu.util.ULocale
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
@@ -77,6 +79,7 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
     private var pipAllowed = true
     private var background = false
     private var active = false      // a file is loaded
+    private var small = false       // in the small window, or on the way there
     private var forced: Boolean? = null   // the full screen button, until the player opens or closes
 
     private var held = false   // left the app with background sound off: nothing in the page may start it again
@@ -120,6 +123,7 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
         volumeControlStream = AudioManager.STREAM_MUSIC
         root = FrameLayout(this)
         setContentView(root)
+        root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (ready && !isInPictureInPictureMode) updatePip() }
         // the page stays clear of the system bars and the keyboard; the player uses the whole screen
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -329,22 +333,46 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
 
     private fun canPip() = packageManager.hasSystemFeature("android.software.picture_in_picture")
     private fun wantsPip() = pipAllowed && inPlayer && active && !player.paused && canPip()
-    private fun pipParams() = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9))
+    private fun pipParams() = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).setSourceRectHint(filmRect())
         .apply { if (Build.VERSION.SDK_INT >= 31) setAutoEnterEnabled(wantsPip()) }.build()
     private fun updatePip() { if (canPip()) setPictureInPictureParams(pipParams()) }
-    private fun enterPip() { if (canPip() && active) enterPictureInPictureMode(pipParams()) }
+    private fun enterPip() {
+        if (!canPip() || !active) return
+        setSmall(true)
+        if (!enterPictureInPictureMode(pipParams())) setSmall(false)
+    }
+    /** The 16:9 middle of the screen: Android shrinks that part, and covers it with a blank one if it doesn't know. */
+    private fun filmRect() = Rect(0, 0, root.width, root.height).apply {
+        inset(maxOf(0, (width() - height() * 16 / 9) / 2), maxOf(0, (height() - width() * 9 / 16) / 2))
+    }
+    /** The small window shows only the film: Android puts its own buttons on it. */
+    private fun setSmall(on: Boolean) {
+        if (on == small) return
+        small = on
+        bridge.event("pip", JSONObject().put("on", on))
+    }
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
+        // from Android 12 it opens by itself
         if (ready && Build.VERSION.SDK_INT < 31 && wantsPip()) enterPip()
+    }
+    override fun onPictureInPictureUiStateChanged(state: PictureInPictureUiState) {
+        super.onPictureInPictureUiStateChanged(state)
+        // the controls go before it shrinks. Older versions don't say when that is
+        if (ready && Build.VERSION.SDK_INT >= 35 && state.isTransitioningToPip) setSmall(true)
     }
     override fun onPictureInPictureModeChanged(on: Boolean, config: Configuration) {
         super.onPictureInPictureModeChanged(on, config)
         if (!ready) return
-        bridge.event("pip", JSONObject().put("on", on))
+        setSmall(on)
         ViewCompat.requestApplyInsets(root)
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (ready && !isInPictureInPictureMode) setSmall(false)
+    }
     override fun onPause() {
         super.onPause()
         // the service has to start while the app still counts as visible

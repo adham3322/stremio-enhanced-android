@@ -1,5 +1,6 @@
 // "Search or paste link" becomes "Search" when a plugin's button leaves too little room
 import { call } from "./native";
+import { context, onDraw } from "./page";
 
 const BOX = '[class*="search-bar-container"] [class*="search-input"]';
 const fullOf = new WeakMap<HTMLElement, string>();
@@ -27,7 +28,7 @@ function fit(el: HTMLElement) {
 }
 
 async function learnWord() {
-    const lang = (await (window as any).core?.getState("ctx"))?.profile?.settings?.interfaceLanguage;
+    const lang = (await context())?.profile?.settings?.interfaceLanguage;
     if (!lang || lang === language) return;
     language = lang;
     short = await call<string>("ui.searchWord", lang);
@@ -42,7 +43,7 @@ export function setupSearch() {
         fullOf.set(el, text(el));
         sizes.observe(el);
     });
-    new MutationObserver(find).observe(document.getElementById("app") ?? document.body, { childList: true, subtree: true });
+    onDraw(find);
     find();
     const learn = () => learnWord().then(() => boxes().forEach(fit), (e) => console.warn(`[Android] search word: ${e.message}`));
     window.addEventListener("hashchange", learn);

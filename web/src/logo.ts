@@ -6,6 +6,7 @@ import halloween from "./logos/halloween.svg";
 import newyear from "./logos/newyear.svg";
 import solstice from "./logos/solstice.svg";
 import valentine from "./logos/valentine.svg";
+import { context } from "./page";
 
 const SEASONS: Record<string, string> = { christmas, newyear, valentine, easter, solstice, halloween };
 
@@ -24,7 +25,7 @@ export function setupLogo() {
     let shown = "";
     const update = async () => {
         const seasonal = root.hasAttribute("data-seasonal");
-        const ctx = seasonal ? await (window as any).core?.getState("ctx").catch(() => null) : null;
+        const ctx = seasonal ? await context() : null;
         if (seasonal !== root.hasAttribute("data-seasonal")) return;
         const logo = pickLogo(seasonal, ctx?.profile?.hasPremium ? ctx.profile.settings?.interfaceTheme : null);
         if (logo === shown) return;

@@ -58,4 +58,4 @@ window.addEventListener("enhanced-android-back", (e) => {
 
 It never fires on desktop, so no check is needed.
 
-In picture-in-picture, `<html>` also has the class `enhanced-android-pip`, and everything but the video is hidden.
+In picture-in-picture, `<html>` also has the class `enhanced-android-pip`, and everything but the video and its subtitles is hidden, your own elements too.

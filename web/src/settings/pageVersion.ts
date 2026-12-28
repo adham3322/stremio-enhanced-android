@@ -1,6 +1,7 @@
 // Which version of Stremio's page the app shows: the newest, or an earlier one if an update broke something (PageVersions.kt)
 import { createSelectOption } from "@enhanced/components/ui-controls/uiControls";
 import { boot, call, on } from "../native";
+import { context } from "../page";
 import { showMessage } from "../host/dialog";
 
 const NOTE = "androidPageVersionFailed";
@@ -57,8 +58,7 @@ export async function checkPageVersion() {
     }
     if (!using) return;
     for (const end = Date.now() + WAIT; Date.now() < end; await new Promise((r) => setTimeout(r, 1000))) {
-        const state = await (window as any).core?.getState?.("ctx").catch(() => null);
-        if (state && document.querySelector("#app")?.childElementCount) return;
+        if (await context() && document.querySelector("#app")?.childElementCount) return;
     }
     localStorage.setItem(NOTE, using);
     await change("");

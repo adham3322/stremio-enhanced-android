@@ -1,6 +1,7 @@
 // Stremio's player is made for a mouse: a click pauses, and two go full screen. For a finger it works like other phone players:
 // a tap shows or hides the controls, two on a side skip, and holding speeds up
-import { closePlayerMenu, hasSize, inPlayer, openPlayerMenu, playerBox } from "./player";
+import { skipStep } from "./page";
+import { closePlayerMenu, controlsHidden, hasSize, hideControls, inPlayer, mouse, openPlayerMenu, playButton, playerBox, showControls, watchPlayer } from "./player";
 
 // while it loads after a skip, another layer lies over it
 const VIDEO = '[class*="video-container"], [class*="buffering-layer"]';
@@ -8,10 +9,7 @@ const BARS = '[class*="control-bar-layer"], [class*="nav-bar-layer"]';
 const STEPS = '[class*="stepper-"] [class*="button-"], [class*="live-sync"] [class*="button-"]';
 const HOLD = 150, DOUBLE = 300, MORE = 700;   // ms
 
-const controlsHidden = () => !!playerBox()?.matches('[class*="overlayHidden"]');
-const playButton = () => playerBox()?.querySelector<HTMLElement>('[class*="control-bar-button-"]') ?? null;
 const canSkip = () => !!playerBox()?.querySelector('[class*="seek-bar"] [class*="slider-container"]:not(.disabled)');
-const mouse = (type: string, to: Element | null | undefined) => to?.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
 
 /** Which side of the picture a tap is on: the middle is nobody's. */
 export const sideOf = (x: number, width: number) => x < width / 3 ? -1 : x > width * 2 / 3 ? 1 : 0;
@@ -39,10 +37,6 @@ let from = { x: 0, y: 0 };
 let lastTap = -Infinity;
 let shownAt = -Infinity;
 let blind = false;   // the finger came down before the controls showed
-
-// Stremio shows them when the mouse moves, and hides them when it leaves the player
-const showControls = () => mouse("mousemove", playerBox());
-const hideControls = () => mouse("mouseout", playerBox());
 
 function release() {
     clearTimeout(holding);
@@ -190,12 +184,14 @@ function setupButtons() {
 
     let wereHidden = false;
     const update = () => {
+        const box = playerBox();
+        if (!box) return;
         const hidden = controlsHidden();
         if (wereHidden && !hidden) shownAt = performance.now();
         wereHidden = hidden;
-        const own = playButton(), icon = own?.querySelector("svg"), box = playerBox();
-        const shows = (layers: string) => [...box!.querySelectorAll(layers)].some(hasSize);
-        box!.querySelectorAll('[class*="menu-layer"]:not([class*="next-video-popup"])').forEach(addClose);
+        const own = playButton(), icon = own?.querySelector("svg");
+        const shows = (layers: string) => [...box.querySelectorAll(layers)].some(hasSize);
+        box.querySelectorAll('[class*="menu-layer"]:not([class*="next-video-popup"])').forEach(addClose);
         showCurrent();
         const covered = !own || !!openPlayerMenu() || shows('[class*="error-layer"], [class*="next-video-popup"]');
         button.classList.toggle("away", covered || own.classList.contains("disabled") || shows('[class*="buffering-layer"]'));
@@ -204,22 +200,20 @@ function setupButtons() {
         if (!icon || !own) return;
         if (button.title !== own.title) button.title = own.title;
         if (button.innerHTML !== icon.outerHTML) button.innerHTML = icon.outerHTML;
+        // a plugin may grey out Stremio's own, as StremioSync does when only the host can pause
+        button.style.setProperty("--own-opacity", getComputedStyle(own).opacity);
     };
     const drawSkips = () => skips.forEach((b, i) => { b.innerHTML = skipIcon(i ? 1 : -1); b.setAttribute("aria-label", `${i ? "+" : "-"}${step} s`); });
-    const watcher = new MutationObserver((changes) => { if (changes.some((c) => !all.some((b) => b.contains(c.target)))) update(); });
-    let box: HTMLElement | null = null;
-    setInterval(() => {
-        const now = inPlayer() ? playerBox() : null;
-        if (now === box) return;
-        box = now;
-        watcher.disconnect();
+    const styles = new MutationObserver(update);
+    watchPlayer((box) => {
+        styles.disconnect();
         if (!box) return all.forEach((b) => b.remove());
         box.append(...all);
         drawSkips();
-        watcher.observe(box, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "title"] });
+        styles.observe(document.head, { subtree: true, childList: true, characterData: true });
         update();
-        void (window as any).core?.getState("ctx").then((ctx: any) => { step = (ctx?.profile?.settings?.seekTimeDuration ?? 10000) / 1000; drawSkips(); });
-    }, 250);
+        void skipStep().then((s) => { step = s; drawSkips(); });
+    }, (changes) => { if (changes.some((c) => !all.some((b) => b.contains(c.target)))) update(); });
 }
 
 export function setupTouch() {

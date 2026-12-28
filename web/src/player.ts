@@ -1,7 +1,50 @@
 // Stremio's player and its menus, as seen from outside
+import { onDraw } from "./page";
+
 export const hasSize = (e: Element) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
 export const inPlayer = () => location.hash.startsWith("#/player");
 export const playerBox = () => document.querySelector<HTMLElement>('[class*="player-container"]');
+export const controlsHidden = () => !!playerBox()?.matches('[class*="overlayHidden"]');
+export const mouse = (type: string, to: Element | null | undefined) => to?.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
+// Stremio shows them when the mouse moves, and hides them when it leaves the player
+export const showControls = () => mouse("mousemove", playerBox());
+export const hideControls = () => mouse("mouseout", playerBox());
+
+// Stremio's buttons have no names, and their titles are translated: they're known by their pictures
+const PICTURES = {
+    play: ["M396.097 246.1", "M182.593 93h"],   // and pause
+    volume: ["M423.8 441.5", "M236.89 187.01h", "M186.89 188H", "M152.9 188H", "M121.89 188.9h"],
+    cast: ["M91.54 104c-26.29"],
+};
+const SELECTORS = Object.entries(PICTURES).map(([name, starts]) => [name, starts.map((d) => `path[d^="${d}"]`).join()]);
+function nameButtons(box: HTMLElement) {
+    for (const button of box.querySelectorAll<HTMLElement>('[class*="control-bar-button-"]')) {
+        const name = SELECTORS.find(([, picture]) => button.querySelector(picture))?.[0] ?? "";
+        if ((button.dataset.enhanced ?? "") !== name) button.dataset.enhanced = name;
+    }
+}
+export const playButton = () => playerBox()?.querySelector<HTMLElement>('[data-enhanced="play"]') ?? null;
+
+/** Says when the player comes up or goes away (null), and when something in it changes. */
+export function watchPlayer(opened: (box: HTMLElement | null) => void, changed: (changes: MutationRecord[]) => void): void {
+    let box: HTMLElement | null = null;
+    const inside = new MutationObserver((changes) => { nameButtons(box!); changed(changes); });
+    const look = () => {
+        const now = inPlayer() ? playerBox() : null;
+        if (now === box) return;
+        box = now;
+        inside.disconnect();
+        if (box) {
+            nameButtons(box);
+            inside.observe(box, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "title"] });
+        }
+        opened(box);
+    };
+    window.addEventListener("hashchange", look);
+    // Stremio draws the player some time after the address changes
+    onDraw(() => { if (box ? !box.isConnected : inPlayer()) look(); });
+    look();
+}
 
 /** An open menu (subtitles, audio, speed) or the list of episodes. */
 export function openPlayerMenu(): HTMLElement | null {
@@ -15,7 +58,7 @@ export function closePlayerMenu(): boolean {
     if (!menu) return false;
     const dismiss = menu.querySelector<HTMLElement>('[class*="dismiss-"]');
     if (dismiss) { dismiss.click(); return true; }
-    for (const type of ["mousedown", "mouseup"]) playerBox()!.dispatchEvent(new MouseEvent(type, { bubbles: true }));
+    for (const type of ["mousedown", "mouseup"]) mouse(type, playerBox());
     return true;
 }
 

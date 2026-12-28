@@ -1,9 +1,10 @@
 // Bundles Stremio Enhanced's page code with the Android host into app/src/main/assets/enhanced.js
-import { build } from "esbuild";
+import { build, transform } from "esbuild";
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+const TARGET = "chrome111";
 const WEB = dirname(fileURLToPath(import.meta.url));
 const UPSTREAM = join(WEB, "../vendor/stremio-enhanced/src");
 if (!existsSync(UPSTREAM)) throw new Error("vendor/stremio-enhanced is empty: run git submodule update --init");
@@ -30,6 +31,8 @@ const android = {
             const id = resolve(a.resolveDir, a.path).slice(UPSTREAM.length + 1);
             if (REPLACED[id]) return { path: join(WEB, "src", REPLACED[id] + ".ts") };
         });
+        // nested rules are written out for older WebViews
+        b.onLoad({ filter: /\.css$/ }, async (a) => ({ contents: (await transform(readFileSync(a.path, "utf8"), { loader: "css", target: TARGET })).code, loader: "text" }));
         // upstream reads its HTML templates from disk
         b.onResolve({ filter: /^virtual:templates$/ }, () => ({ path: "templates", namespace: "virtual" }));
         b.onLoad({ filter: /.*/, namespace: "virtual" }, () => {
@@ -47,8 +50,8 @@ const android = {
 await build({
     entryPoints: [join(WEB, "src/index.ts")],
     outfile: join(WEB, "../app/src/main/assets/enhanced.js"),
-    bundle: true, format: "iife", platform: "browser", target: "chrome111",
+    bundle: true, format: "iife", platform: "browser", target: TARGET,
     inject: [join(WEB, "src/shims/globals.ts")],
     define: { __dirname: '""' },
-    loader: { ".css": "text", ".svg": "text" }, charset: "utf8", legalComments: "eof", logLevel: "info", plugins: [android],
+    loader: { ".svg": "text" }, charset: "utf8", legalComments: "eof", logLevel: "info", plugins: [android],
 });

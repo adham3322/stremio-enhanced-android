@@ -64,13 +64,18 @@ function setProperty(name: unknown, value: unknown) {
     tell("mpv.set", v.name, String(out));
 }
 
-// headphones came out: until then, a film that starts again by itself goes silent
-let quietUntil = 0;
-function goQuiet(again: boolean) {
-    if (!playing || performance.now() >= quietUntil || cache.get("pause") !== false) return;
-    // a film that was just starting misses the first pause
-    if (again) emit("media.status", { paused: true });
-    else if (!muted) setProperty("mute", true);
+// headphones came out: until then, a film that plays on is paused once more, and then goes silent
+let quietUntil = 0, pausedAt = 0, pausedAgain = false;
+function goQuiet() {
+    const now = performance.now();
+    // a pause takes a moment to get through
+    if (now >= quietUntil || now - pausedAt < 400 || !playing || cache.get("pause") !== false) return;
+    // a film that was just starting misses the first one, and a plugin can refuse it (a room follows its host)
+    if (pausedAgain) return muted ? undefined : setProperty("mute", true);
+    pausedAgain = true;
+    pausedAt = now;
+    quietUntil = Math.max(quietUntil, now + 1000);
+    emit("media.status", { paused: true });
 }
 // someone pressing play is fine
 for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, (e) => { if (e.isTrusted) quietUntil = 0; }, true);
@@ -159,6 +164,7 @@ function onMpv(e: { type: string; name: string; value: string | null; reason: nu
         if (e.name === "time-pos") resume.at(Number(data));
         else if (e.name === "duration" && data) resume.length = Number(data);
         cache.set(e.name, data);
+        if (e.name === "time-pos" || e.name === "pause") goQuiet();
         if (e.name === "chapter-list") sendToPage(MPV.CHAPTERS_UPDATED, chapters());
         if (wanted(e.name)) emit("mpv-prop-change", { name: e.name, data });
     } else if (e.type === "start") loads.startFile();
@@ -200,11 +206,11 @@ export function setupMpv() {
     on("link", (url: string) => { if (appReady) emit("open-media", url); else pendingLink = url; });
     // pausing from outside goes through Stremio's own controls, so plugins see it too
     on("media", (d: { paused: boolean; unplugged?: boolean }) => {
-        if (!playing) return;
-        emit("media.status", { paused: d.paused });
-        // a plugin can refuse the pause (a room follows its host): then go silent
-        quietUntil = d.unplugged ? performance.now() + 2500 : 0;
-        if (d.unplugged) for (const ms of [500, 1000, 1600, 2300]) setTimeout(goQuiet, ms, ms === 500);
+        // also between two files: Stremio loads the first one twice
+        pausedAt = performance.now();
+        pausedAgain = false;
+        quietUntil = d.unplugged ? pausedAt + 2500 : 0;
+        if (playing) emit("media.status", { paused: d.paused });
     });
     on("visible", (d: { visible: boolean }) => {
         emit("win-state-changed", { state: d.visible ? 8 : 9 });

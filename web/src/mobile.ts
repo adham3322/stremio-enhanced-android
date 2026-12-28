@@ -6,6 +6,7 @@ import { settingsBuilder } from "@enhanced/preload/ui/settings/settingsBuilder";
 import ExtractMetaData from "@enhanced/utils/ExtractMetaData";
 import { ROOT } from "./shims/fs";
 import { showMessage } from "./host/dialog";
+import { onDraw } from "./page";
 import { closeLayer, closePlayerMenu, inPlayer } from "./player";
 import { backInPlayer, refocus } from "./tv";
 import css from "./mobile.css";
@@ -48,23 +49,20 @@ export function setupMobile() {
 
     // Stremio's own settings sections open at the top; Enhanced's kept the menu's place, with the title out of sight
     let before = location.hash;
-    const showFound = () => document.querySelector(".enhanced-search-hit")?.scrollIntoView({ block: "center", behavior: "smooth" });
     window.addEventListener("hashchange", () => {
         const from = before;
         before = location.hash;
         if (from === before || ![from, before].some((hash) => hash.startsWith("#/settings/enhanced/"))) return;
         document.querySelector('[class*="pane-"]')?.scrollTo(0, 0);
-        // the settings search scrolls to what it found, but Stremio draws the page again and stops it
-        setTimeout(showFound, 150);
     });
-
-    // two taps skip that far on a touch screen (touch.ts); other languages keep Stremio's words
-    if (boot.app.device !== "tv") {
-        new MutationObserver(() => {
-            const label = document.querySelector('[data-row="seek"] [class*="label-"]')?.firstChild;
-            if (label?.nodeValue === "Arrow keys seek time") label.nodeValue = "Double tap to skip";
-        }).observe(document.getElementById("app") ?? document.body, { childList: true, subtree: true });
-    }
+    onDraw(() => {
+        if (!location.hash.startsWith("#/settings")) return;
+        // the settings search scrolls to what it found, but Stremio draws the page again and stops it
+        document.querySelector(".enhanced-search-hit")?.scrollIntoView({ block: "center", behavior: "smooth" });
+        // two taps skip that far on a touch screen (touch.ts); other languages keep Stremio's words
+        const label = boot.app.device === "tv" ? null : document.querySelector('[data-row="seek"] [class*="label-"]')?.firstChild;
+        if (label?.nodeValue === "Arrow keys seek time") label.nodeValue = "Double tap to skip";
+    });
 
     // the system's back button: the app asks, as only the page knows what is open
     on("back", () => {
