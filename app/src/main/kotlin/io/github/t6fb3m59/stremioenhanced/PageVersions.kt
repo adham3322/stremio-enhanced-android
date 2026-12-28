@@ -4,14 +4,20 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.ResponseBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.io.InterruptedIOException
+import java.net.ProtocolException
+import java.net.SocketException
+import java.net.UnknownHostException
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipInputStream
+import javax.net.ssl.SSLException
 
 /**
  * Stremio's page is normally the newest, straight from Stremio. Here an earlier one can take its place:
@@ -20,6 +26,7 @@ import java.util.zip.ZipInputStream
 class PageVersions(private val dir: File) {
     class Release(val version: String, val date: String, val url: String, val sha256: String)
 
+    private val list = File(dir, "releases.json")
     private val next = File(dir, "next")
     private val current = File(dir, "current")
 
@@ -27,24 +34,27 @@ class PageVersions(private val dir: File) {
     @Volatile var chosen: String? = File(dir, "version").takeIf { it.exists() && File(current, INDEX).exists() }?.readText()
         private set
 
-    fun releases(): List<Release> = client.newCall(Request.Builder().url(LIST).build()).execute().use { r ->
-        if (!r.isSuccessful) throw IOException("GitHub answered ${r.code}")
-        parse(r.body.string())
-    }
+    /** The last list stands in when GitHub can't be reached or has had enough: it counts requests per address, and a VPN shares one. */
+    fun releases(): List<Release> = try {
+        val text = get(LIST) { it.string() }
+        parse(text).also { dir.mkdirs(); list.writeText(text) }
+    } catch (e: IOException) { known().ifEmpty { throw e } }
+
+    private fun known() = if (list.exists()) parse(list.readText()) else emptyList()
 
     /** Leaves [version] in `next`. */
     fun download(version: String, progress: (Int) -> Unit) {
-        val release = releases().find { it.version == version } ?: throw IOException("Stremio $version can't be downloaded any more")
+        val release = known().find { it.version == version } ?: releases().find { it.version == version }
+            ?: throw IOException("Stremio $version can't be downloaded any more")
         val zip = File(dir, "page.zip")
         dir.mkdirs()
         try {
-            client.newCall(Request.Builder().url(release.url).build()).execute().use { r ->
-                if (!r.isSuccessful) throw IOException("GitHub answered ${r.code}")
+            get(release.url) { body ->
                 val hash = MessageDigest.getInstance("SHA-256")
-                val size = r.body.contentLength()
+                val size = body.contentLength()
                 var got = 0L
                 zip.outputStream().use { out ->
-                    r.body.byteStream().pieces { buf, n ->
+                    body.byteStream().pieces { buf, n ->
                         out.write(buf, 0, n); hash.update(buf, 0, n); got += n
                         if (got > MAX_SIZE) throw IOException("The download is far too big")
                         if (size > 0) progress((got * 100 / size).toInt())
@@ -80,6 +90,17 @@ class PageVersions(private val dir: File) {
 
     /** Stremio's page keeps a copy of itself for later, and would bring the newest version back. */
     fun answerWorker(request: WebResourceRequest) = if (chosen != null && request.url.host == HOST) notFound() else null
+
+    private fun <T> get(url: String, read: (ResponseBody) -> T): T = try {
+        client.newCall(Request.Builder().url(url).build()).execute().use { r ->
+            if (r.code == 403 || r.code == 429) throw IOException("GitHub has had too many requests from your network. Try again in an hour.")
+            if (!r.isSuccessful) throw IOException("GitHub answered ${r.code}")
+            read(r.body)
+        }
+    } catch (e: IOException) {
+        val offline = e is UnknownHostException || e is SocketException || e is InterruptedIOException || e is ProtocolException || e is SSLException
+        throw if (offline) IOException("GitHub can't be reached, or the connection dropped. Try again when you're online.", e) else e
+    }
 
     private fun find(path: String): File? {
         val name = path.trimStart('/').ifEmpty { INDEX }
