@@ -12,7 +12,8 @@ const loads = new Loads();
 const resume = new Resume();
 const ending = new Set<string>();
 let retry: ReturnType<typeof setTimeout> | undefined;   // waiting to load a cut film again
-const observed = new Set<string>();   // what the page asked for
+const observed = new Set<string>();   // what Stremio's player asked for
+const observedByPlugins = new Set<string>();   // apart, so a plugin asking for path isn't taken for a new player
 const cache = new Map<string, unknown>();
 const ALWAYS = ["pause", "time-pos", "duration", "chapter-list", "path", "video-params", "track-list"];
 
@@ -77,11 +78,21 @@ function observe(name: unknown) {
     // Stremio's player starts by observing path: a second time means a new player, which needs every value again
     if (name === "path" && observed.has("path")) {
         observed.clear();
-        emit("mpv-observers-reset", null);
     }
     observed.add(name as string);
     tell("mpv.observe", name);
 }
+
+function observeForPlugin(name: unknown) {
+    if (!isAllowedMpvReadProperty(name)) return console.warn(`[Android] mpv property refused: ${name}`);
+    const known = cache.has(name as string) && !observedByPlugins.has(name as string);
+    observedByPlugins.add(name as string);
+    if (!known) return tell("mpv.observe", name);
+    // only plugins hear this one: to Stremio it would look like a change
+    const data = cache.get(name as string);
+    if (name !== "time-pos" || playing) emit("mpv-plugin-prop-sync", { name, data });
+}
+const wanted = (name: string) => observed.has(name) || observedByPlugins.has(name);
 
 function onShellMessage(text: string) {
     let msg: any;
@@ -98,6 +109,7 @@ function onShellMessage(text: string) {
     if (method === "mpv-command" && Array.isArray(data)) command(data[0], data.slice(1));
     else if (method === "mpv-set-prop" && Array.isArray(data)) setProperty(data[0], data[1]);
     else if (method === "mpv-observe-prop") observe(data);
+    else if (method === "mpv-observe-plugin-prop") observeForPlugin(data);
     else if (method === "app-ready") {
         sendVisibility();
         appReady = true;
@@ -140,7 +152,7 @@ function onMpv(e: { type: string; name: string; value: string | null; reason: nu
         else if (e.name === "duration" && data) resume.length = Number(data);
         cache.set(e.name, data);
         if (e.name === "chapter-list") sendToPage(MPV.CHAPTERS_UPDATED, chapters());
-        if (observed.has(e.name)) emit("mpv-prop-change", { name: e.name, data });
+        if (wanted(e.name)) emit("mpv-prop-change", { name: e.name, data });
     } else if (e.type === "start") loads.startFile();
     else if (e.type === "loaded") { loads.fileLoaded(); resume.loaded(); aspect(); }
     else if (e.type === "restart") {
@@ -157,7 +169,7 @@ function onMpv(e: { type: string; name: string; value: string | null; reason: nu
             return emit("mpv-prop-change", { name: "paused-for-cache", data: true });
         }
         setPlaying(false);
-        for (const name of ending) { cache.set(name, null); if (observed.has(name)) emit("mpv-prop-change", { name, data: null }); }
+        for (const name of ending) { cache.set(name, null); if (wanted(name)) emit("mpv-prop-change", { name, data: null }); }
         ending.clear();
         emit("mpv-event-ended", { reason, error: reason === "error" ? { message: e.error || "Stream failed to load", critical: true } : null });
     }

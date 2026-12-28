@@ -15,6 +15,7 @@ Security:
 
 Changed:
 
+- Follows Stremio Enhanced 1.3.3-preview.2, and builds with Gradle 9.9.4.
 - The logo inside the app is our own, with versions for Christmas, New Year, Valentine's Day, Easter, the solstice and Halloween that follow Stremio's seasons.
 
 Fixed:
@@ -26,6 +27,7 @@ Fixed:
 - Pausing from the lock screen, a headset or picture-in-picture works in a StremioSync room: it goes through Stremio's own controls, so plugins see it.
 - With background sound off, a plugin can't start the film again after you leave the app.
 - Plugin settings with a list or a text box are readable on a phone: the box goes under its description.
+- A plugin that watches which film is playing no longer makes Stremio's player start over, as fixed in Stremio Enhanced.
 - The home page no longer warns that the streaming server is missing while it's switched off. The warning still shows when the server fails, or when another computer's server doesn't answer.
 
 ## 0.1.0-beta.1 (2026-12-28)
