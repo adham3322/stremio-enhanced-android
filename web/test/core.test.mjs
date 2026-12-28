@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { load } from "./bundle.mjs";
 
-const { keepServerAddress, useOwnServer } = await load("host/core.ts");
+const { expectedAway, keepServerAddress, useOwnServer } = await load("host/core.ts");
 const server = (o) => keepServerAddress({ getState: async (model) => ({ model, selected: { transportUrl: "http://127.0.0.1:11480/" }, baseUrl: null, ...o }) });
 
 test("direct links get an address while the server is off", async () => {
@@ -22,4 +22,13 @@ test("Stremio's usual server address becomes ours, any other stays", async () =>
     assert.equal(sent.length, 0);
     await useOwnServer(core("http://127.0.0.1:11470/"));
     assert.deepEqual(sent, [{ streamingServerUrl: "http://127.0.0.1:11480/", volume: 50 }]);
+});
+
+test("the missing server warning shows only when something is wrong", () => {
+    const own = "http://127.0.0.1:11480/";
+    for (const state of ["off", "downloading", "starting"]) assert.equal(expectedAway(state, own), true);
+    assert.equal(expectedAway("failed", own), false);
+    assert.equal(expectedAway("running", own), false);
+    assert.equal(expectedAway("off", "http://192.0.2.1:11470/"), false);
+    assert.equal(expectedAway("off", ""), false);
 });

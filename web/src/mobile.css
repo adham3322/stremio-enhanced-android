@@ -8,3 +8,5 @@
 html.enhanced-android-pip body > * { visibility: hidden !important; }
 /* mpv draws under the page: upstream's own canvas would cover it */
 #stremio-mpv-canvas { display: none !important; }
+/* no warning about a server that's off on purpose */
+html.enhanced-server-away [class*="warning-container"]:has([class*="warning-statement"]) { display: none !important; }

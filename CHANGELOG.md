@@ -15,6 +15,7 @@ Changed:
 Fixed:
 
 - Nothing played while Stremio's own app was installed and paused in the background. The streaming server now has a port of its own, 11480.
+- The home page no longer warns that the streaming server is missing while it's switched off. The warning still shows when the server fails, or when another computer's server doesn't answer.
 
 ## 0.1.0-beta.1 (2026-12-28)
 
