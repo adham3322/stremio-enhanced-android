@@ -6,6 +6,7 @@ import { setupFetch } from "./host/fetch";
 import { setupMpv } from "./host/mpv";
 import { setupLogo } from "./logo";
 import { adaptSettings, setupMobile } from "./mobile";
+import { setupRescue } from "./rescue";
 import { setupSearch } from "./search";
 import { setupTouch } from "./touch";
 import { setupTv, setupTvKeys } from "./tv";
@@ -46,6 +47,7 @@ function start() {
     document.addEventListener("DOMContentLoaded", () => {
         document.documentElement.classList.add("enhanced-android", `enhanced-device-${boot.app.device}`);
         if (boot.app.device === "tv") setupTv(); else setupTouch();
+        setupRescue();
         setupLogo();
         setupTransparencyBridge();
     }, { once: true });
