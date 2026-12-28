@@ -30,7 +30,6 @@ Fixed:
 - **Add from a file** is back on phones. A layout rule hid it.
 - Dolby Vision films from UHD discs (profile 7) no longer freeze on the first frame.
 - On Pixels, AV1 films in HDR no longer look pale, and the green line under AV1 videos is gone.
-- On a TV without a file picker, **Add from a file** says so instead of doing nothing.
 - The search box says "Search" when there's no room for "Search or paste link".
 - The "Watch now" button on the next episode's card is readable.
 - Paste buttons work, in Stremio and in plugins. Reading the clipboard only works right after you touch the screen.
