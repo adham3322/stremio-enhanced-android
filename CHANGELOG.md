@@ -24,6 +24,7 @@ Fixed:
 - After the app had just started, the first film often had no length: the seek bar stayed at zero and skipping didn't work.
 - An error in Stremio's page, such as when the title changed while the list of episodes was open, left the app black until you restarted it. The page now loads again by itself.
 - The list of episodes had the film showing through it.
+- A tap where the hidden timeline or buttons are skipped, opened a menu or left the player. It only shows the controls now.
 - Stremio's volume picture showed in the middle of the player while a film loaded.
 - Holding the + and - buttons for the subtitles now keeps counting.
 - Many films were drawn slightly too flat, by about 1%, with a few extra rows at the bottom. The size and the edges are right now, and that replaces the earlier fix for the green line under AV1 videos.

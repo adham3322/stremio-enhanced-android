@@ -4,6 +4,7 @@ import { closePlayerMenu, hasSize, inPlayer, openPlayerMenu, playerBox } from ".
 
 // while it loads after a skip, another layer lies over it
 const VIDEO = '[class*="video-container"], [class*="buffering-layer"]';
+const BARS = '[class*="control-bar-layer"], [class*="nav-bar-layer"]';
 const STEPS = '[class*="stepper-"] [class*="button-"], [class*="live-sync"] [class*="button-"]';
 const HOLD = 150, DOUBLE = 300, MORE = 700;   // ms
 
@@ -36,8 +37,11 @@ let holding: ReturnType<typeof setTimeout> | undefined;
 let held: Element | null = null;   // what gets the mouse button we pretend to hold
 let from = { x: 0, y: 0 };
 let lastTap = -Infinity;
+let shownAt = -Infinity;
+let blind = false;   // the finger came down before the controls showed
 
-// Stremio hides them when the mouse leaves the player
+// Stremio shows them when the mouse moves, and hides them when it leaves the player
+const showControls = () => mouse("mousemove", playerBox());
 const hideControls = () => mouse("mouseout", playerBox());
 
 function release() {
@@ -70,7 +74,7 @@ function showSkipped() {
     playerBox()?.append(badge);
 }
 
-function onTap(e: MouseEvent) {
+function onTap(e: { clientX: number, timeStamp: number }) {
     const side = canSkip() ? sideOf(e.clientX, innerWidth) : 0, count = taps.add(side, e.timeStamp);
     clearTimeout(hiding);
     if (count) skip(side);
@@ -93,10 +97,36 @@ function setupGestures() {
     }, opts);
     for (const type of ["touchend", "touchcancel"]) document.addEventListener(type, release, opts);
 
+    // hidden controls are only see-through: a tap there would skip on the timeline or press a button nobody sees
+    let onBar = false;
+    document.addEventListener("touchstart", (e) => {
+        if (e.touches.length > 1) return;
+        blind = inPlayer() && controlsHidden();
+        // on the timeline the second of two quick taps too
+        const second = inPlayer() && e.timeStamp - shownAt < DOUBLE;
+        onBar = !!(e.target as Element).closest?.(blind ? BARS : second ? '[class*="seek-bar"]' : "none");
+        if (!onBar) return;
+        hadControls = !blind;
+        from = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        e.preventDefault();
+        e.stopPropagation();
+    }, { capture: true, passive: false });
+    for (const type of ["touchmove", "touchend", "touchcancel"]) document.addEventListener(type, (event) => {
+        if (!onBar) return;
+        event.stopPropagation();
+        if (type === "touchmove") return;
+        onBar = false;
+        const { clientX, clientY } = (event as TouchEvent).changedTouches[0];
+        if (type === "touchcancel" || Math.hypot(clientX - from.x, clientY - from.y) > 12) return;
+        if (!hadControls) showControls();
+        onTap({ clientX, timeStamp: event.timeStamp });
+    }, true);
+
     const byFinger = (e: Event) => (e as PointerEvent).pointerType === "touch";
     // on the document: a plugin that swallows a tap does so on the window, before us
     document.addEventListener("click", (e) => {
-        if (!byFinger(e) || !inPlayer() || !(e.target as Element).closest?.(VIDEO)) return;
+        // the first tap can land on a middle button that it brought up itself
+        if (!byFinger(e) || !inPlayer() || !(e.target as Element).closest?.(blind ? VIDEO + ", .enhanced-middle" : VIDEO)) return;
         e.stopPropagation();
         lastTap = e.timeStamp;
         onTap(e);
@@ -158,7 +188,11 @@ function setupButtons() {
     const skips = [-1, 1].map((side) => makeButton(side < 0 ? "enhanced-back" : "enhanced-on", () => skip(side)));
     const all = [button, ...skips];
 
+    let wereHidden = false;
     const update = () => {
+        const hidden = controlsHidden();
+        if (wereHidden && !hidden) shownAt = performance.now();
+        wereHidden = hidden;
         const own = playButton(), icon = own?.querySelector("svg"), box = playerBox();
         const shows = (layers: string) => [...box!.querySelectorAll(layers)].some(hasSize);
         box!.querySelectorAll('[class*="menu-layer"]:not([class*="next-video-popup"])').forEach(addClose);
