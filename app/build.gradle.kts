@@ -31,7 +31,7 @@ android {
     defaultConfig {
         applicationId = "io.github.t6fb3m59.stremioenhanced"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 36   // 37 would need a permission to reach streaming servers on the home network
         versionName = appVersion
         versionCode = versionCodeOf(appVersion)
         externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_static", "-DNODE_DIR=${layout.buildDirectory.get()}/node") } }
