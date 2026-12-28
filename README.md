@@ -22,8 +22,8 @@ It shows Stremio's own web app, runs Stremio Enhanced's own code inside it, and 
 ## Features
 
 - **Plugins and themes:** the same files as on desktop. Install them from the built-in marketplace or add your own from a file, turn plugins on and off without a restart, and change their settings. The app checks them for updates.
-- **mpv for playback:** plays the formats Android's own player often can't, such as MKV with styled subtitles, using the phone's hardware decoder when it can. Subtitles from addons, audio tracks, speed and delay work from Stremio's player as usual.
-- **Torrents on the phone, if you want them:** turn on **Play torrents on this device** and the app downloads Stremio's streaming server, runs it on the phone, where only the phone can reach it, and keeps it up to date. Off by default. Debrid and direct links never need it, and a streaming server on your network works too.
+- **mpv for playback:** plays the formats Android's own player often can't, such as MKV with styled subtitles, using the hardware decoder when it can. Subtitles from addons and inside the video, audio tracks, speed and delay work from Stremio's player as usual.
+- **Torrents on the phone, if you want them:** turn on **Play torrents on this device** and the app downloads Stremio's streaming server, runs it on the phone, where only the phone can reach it, and keeps it up to date. It's off by default. Debrid and direct links never need it, and a streaming server on your network works too.
 - **A player for touch:** tap for the controls, double tap a side to skip, hold for double speed. Episodes, subtitles, speed and audio open as a sheet on the side. Films can also open in another player app.
 - **Made for a phone:** landscape while playing, picture-in-picture with subtitles, headset and lock screen controls, sound in the background, the back button and gesture, and `stremio://` and magnet links. The film pauses when you unplug headphones or get a call, and goes on where it was when the connection comes back.
 - **Android TV:** works with the remote or a game controller. The arrows move around, OK selects and Back closes what's open. In the player, OK pauses, Left and Right skip, and Up or Down opens the controls. See [Controllers](docs/controllers.md).
@@ -39,8 +39,8 @@ You need Android 8.0 or newer, and an up-to-date Android System WebView (Android
 
 **By hand:**
 
-1. Download the APK from the [releases page](https://github.com/t6fb3m59/stremio-enhanced-android/releases): `arm64-v8a` for almost every phone and tablet, `armeabi-v7a` for old 32-bit ones, `x86_64` for emulators and Chromebooks with an Intel or AMD chip.
-2. Open it. Android asks once whether your browser may install apps.
+1. Download the APK from the [releases page](https://github.com/t6fb3m59/stremio-enhanced-android/releases): `arm64-v8a` for almost every phone and tablet, `armeabi-v7a` for old 32-bit ones and many TVs, `x86_64` for emulators and Chromebooks with an Intel or AMD chip.
+2. Open it. Android asks once whether your browser may install apps. For a TV, send the file over with an app for that, or use `adb install`.
 
 It installs next to the official Stremio app. To update by hand, install the newer APK over it: your plugins and settings stay.
 

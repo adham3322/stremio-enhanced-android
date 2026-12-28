@@ -1,6 +1,6 @@
 # Troubleshooting
 
-**"App not installed" when updating.** The APK is signed with another key, or it's for another kind of processor. Get it from the [releases page](https://github.com/t6fb3m59/stremio-enhanced-android/releases) and pick the same kind as before (`arm64-v8a` for almost every phone).
+**"App not installed" when updating.** The APK is signed with another key, or it's for another kind of processor. Get it from the [releases page](https://github.com/t6fb3m59/stremio-enhanced-android/releases) and pick the same kind as before (`arm64-v8a` for almost every phone, often `armeabi-v7a` for a TV).
 
 **"Android System WebView is too old".** Update Android System WebView in the Play Store. On some phones it's part of Chrome: update that instead.
 
@@ -10,7 +10,7 @@
 
 **The streaming server shows "Stopped".** Press **Restart** next to it. If it says the file isn't the one this version of the app was made for, update the app.
 
-**Sound but no picture, wrong colors, or stutter.** Set the decoder to software in Settings, Player (under Stremio Enhanced), and play the video again. If that helps, please open an issue with your phone's model.
+**Sound but no picture, wrong colors, or stutter.** Set the decoder to software in Settings, Player (under Stremio Enhanced), and play the video again. If that helps, please open an issue with your device's model.
 
 **A video doesn't start.** Try another stream first. If none work, check whether the same stream plays on another device.
 
