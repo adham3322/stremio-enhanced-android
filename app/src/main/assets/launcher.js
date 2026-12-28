@@ -17,6 +17,20 @@ net.Server.prototype.listen = function (...args) {
     return listen.apply(this, args);
 };
 
+// a log with the time, and without what Stremio asks every few seconds
+const { format } = require("util");
+const NOISE = /^-> (OPTIONS|HEAD|GET \/(settings|casting|network-info|device-info|heartbeat|LINUX\/downloader\S*|\S*stats\.json))\b|^enginefs: 404 Cannot parse path/;
+let last = "";
+for (const level of ["log", "info", "warn", "error"]) {
+    const write = console[level].bind(console);
+    console[level] = (...args) => {
+        const text = format(...args).trim();
+        if (!text || text === last || NOISE.test(text)) return;
+        last = text;
+        write(`${new Date().toTimeString().slice(0, 8)} ${text}`);
+    };
+}
+
 // a broken peer or stream shouldn't take the server down
 process.on("uncaughtException", (e) => console.error("uncaught:", e && e.stack));
 process.on("unhandledRejection", (e) => console.error("unhandled:", e && e.stack));

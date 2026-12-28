@@ -44,6 +44,20 @@ class AppTest {
         assertEquals(true, "12:30:45" in clean)
     }
 
+    @Test fun logMessagesTakeOneLine() {
+        assertEquals("a | b | c", AppLog.oneLine(" a\n  b \n\n c\n", 600))
+        assertEquals(203, AppLog.oneLine("x".repeat(5000), 200).length)
+    }
+
+    @Test fun repeatedLogLinesAreCounted() {
+        val repeats = Repeats()
+        val written = (1..250).mapNotNull { repeats.next("same", it.toLong()) }
+        assertEquals(listOf("same", "same (10 times)", "same (100 times)"), written)
+        assertEquals("other", repeats.next("other", 251))
+        assertNull(repeats.next("same", 252))
+        assertEquals("same", repeats.next("same", 20_000))
+    }
+
     @Test fun mpvOnlyDoesWhatStremioNeeds() {
         val url = "https://a.example/f.mkv"
         for (good in listOf(listOf("loadfile", url), listOf("loadfile", url, "replace"), listOf("loadfile", url, "replace", "-1", "start=+60.5"), listOf("stop"),

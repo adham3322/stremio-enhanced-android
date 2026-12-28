@@ -31,7 +31,7 @@ Stremio Enhanced's own limits on plugins apply here too: which commands the vide
 
 - Everything is in the app's private storage and left out of Android's backups.
 - Unencrypted `http` is allowed, because streaming servers and streams on home networks often use it. Stremio itself is always loaded over HTTPS. An earlier version you picked gets no fixes from Stremio, so go back to **Newest** when you can.
-- The log you can share has addresses, IPs and keys taken out. Still, look through it before you post it.
+- The log you can export has addresses, IPs and keys taken out. Still, look through it before you post it.
 
 ## Releases
 

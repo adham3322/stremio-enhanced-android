@@ -6,7 +6,9 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
 import android.os.Message
+import android.util.Log
 import android.view.View
+import android.webkit.ConsoleMessage
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ServiceWorkerClient
 import android.webkit.ServiceWorkerController
@@ -68,9 +70,12 @@ class StremioPage(context: Context, private val versions: PageVersions, private 
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) = host.onLoading()
         override fun onPageFinished(view: WebView, url: String) = host.onLoaded()
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-            if (request.isForMainFrame) host.onLoadFailed()
+            if (!request.isForMainFrame) return
+            AppLog.warn("page", "didn't load: ${error.description}")
+            host.onLoadFailed()
         }
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            AppLog.warn("page", if (detail.didCrash()) "crashed" else "closed by Android to free memory")
             host.onCrashed()
             return true
         }
@@ -84,6 +89,24 @@ class StremioPage(context: Context, private val versions: PageVersions, private 
         }
         override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams) =
             host.pickFile(params.acceptTypes.firstOrNull { "/" in it } ?: "*/*", callback)
+        override fun onConsoleMessage(m: ConsoleMessage): Boolean {
+            val level = when (m.messageLevel()) {
+                ConsoleMessage.MessageLevel.ERROR -> Log.ERROR
+                ConsoleMessage.MessageLevel.WARNING -> Log.WARN
+                ConsoleMessage.MessageLevel.DEBUG -> Log.DEBUG
+                else -> Log.INFO
+            }
+            val text = m.message()
+            // the app's own lines (web/src/log.ts)
+            if (text.startsWith(OWN)) AppLog.say(level, "app", text.removePrefix(OWN))
+            else {
+                val file = m.sourceId().substringBefore('?').substringAfterLast('/')
+                // "%c" and what follows the text are only colours
+                AppLog.say(level, "page", text.replace("%c", "").replace(COLOURS, "") +
+                    if (level >= Log.WARN && file.isNotEmpty()) " ($file:${m.lineNumber()})" else "")
+            }
+            return true
+        }
         override fun getDefaultVideoPoster(): Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ALPHA_8)
     }
 
@@ -99,5 +122,10 @@ class StremioPage(context: Context, private val versions: PageVersions, private 
             view.destroy()
             return true
         }
+    }
+
+    private companion object {
+        const val OWN = "[Android] "
+        val COLOURS = Regex("""\s(?:background|color|font-[a-z]+): [^"\n]*;?$""", RegexOption.MULTILINE)
     }
 }

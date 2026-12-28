@@ -1,4 +1,6 @@
 // An error in Stremio's page leaves it black for good, for example when the player changes title while its side list is open
+import { log } from "./log";
+
 const KEY = "enhanced-rescued", SOON = 30_000;
 
 /** Where to load the page again: the same place, then home, then nowhere, so it can't go round in circles. */
@@ -18,7 +20,7 @@ export function setupRescue() {
         const place = placeAfter(location.hash, Number(sessionStorage.getItem(KEY)), Date.now());
         if (place === null) return;
         sessionStorage.setItem(KEY, String(Date.now()));
-        console.warn("Stremio's page went empty, loading it again");
+        log.warn("Stremio's page went empty, loading it again");
         history.replaceState(null, "", place);
         location.reload();
     }).observe(app, { childList: true });

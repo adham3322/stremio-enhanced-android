@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import android.webkit.WebView
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.ScriptHandler
@@ -36,7 +35,7 @@ class WebBridge(private val web: WebView, private val files: AppFiles, private v
                 main.post { runCatching { proxy.postMessage(o.toString()) } }
             }
             try { handle(m.getString("m"), m.getJSONArray("a"), reply) } catch (e: Exception) {
-                Log.w(TAG, "${m.optString("m")} failed", e)
+                AppLog.warn("app", "${m.optString("m")} failed: $e")
                 reply.send(null, e.message ?: e.javaClass.simpleName)
             }
         }
@@ -72,7 +71,6 @@ class WebBridge(private val web: WebView, private val files: AppFiles, private v
     }
 
     companion object {
-        private const val TAG = "WebBridge"
         private val KEPT = setOf("server")
         fun isTv(context: Context) = context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
         const val TABLET = 600   // dp, as Android itself draws the line

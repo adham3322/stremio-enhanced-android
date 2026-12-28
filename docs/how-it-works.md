@@ -30,6 +30,8 @@ When the connection drops, mpv gives up on the file. The app then opens it again
 
 Stremio's player expects a mouse, where a click pauses and a double click goes full screen. On phones and tablets the app handles touches on the picture itself (`web/src/touch.ts`) and passes them on as what Stremio understands: its own play button, its arrow keys for skipping (also from the two buttons beside play), and a held mouse button for double speed. The large play button in the middle and the next episode in the top right corner press Stremio's own, which are hidden in the bottom bar. While the controls are hidden, a tap only brings them up, wherever it lands.
 
+The keyboard makes Stremio's pages shorter, but not the player: there the film and the controls keep their size and the keyboard lies over them. Only the sheet or dialog you type in moves up, as far as its text field needs (`web/src/keyboard.ts`).
+
 On a TV, the app moves the focus with the arrows itself (`web/src/tv.ts`). It turns a game controller into a remote before the page sees it (`MainActivity.kt`); on phones and tablets, controllers go to Stremio's own support for them. [Controllers](controllers.md) lists the buttons.
 
 In picture-in-picture, the page hides everything but the film and its subtitles, and Android puts its own buttons on the small window. From Android 15, the controls are gone before the film starts to shrink; older versions only say so afterwards.
@@ -58,3 +60,9 @@ Uninstalling the app removes all of it.
 ## Updates
 
 The app looks at this repository's releases on GitHub and tells you when there's a newer one. Installing it is up to you, by hand or with [Obtainium](obtainium.md). Pre-releases are only offered if you're on one.
+
+## The log
+
+Everything the app writes goes through `AppLog.kt`, under one tag and one line per message. Each line starts with where it comes from: `app`, `player` (mpv), `server` or `page` (Stremio, Stremio Enhanced and plugins). A line that keeps coming is counted instead of repeated. `adb logcat -s StremioEnhanced` shows it live.
+
+**Export log** in Settings, General adds Android's own errors about the app and the streaming server's log. Addresses, IPs and keys are taken out.

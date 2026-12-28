@@ -1,6 +1,7 @@
 // Stremio's player refuses every stream without a streaming server, which is optional here.
 // So it always gets an address: direct links play, and torrents still say the server is off.
 import { boot, call, on } from "../native";
+import { log } from "../log";
 
 const patched = new WeakSet<object>();
 
@@ -45,7 +46,7 @@ export function setupCore() {
     };
     const check = () => {
         if (!core) return;
-        useOwnServer(core).then((a) => { address = a; show(); }).catch((e) => console.warn(`[Android] server address: ${e.message}`));
+        useOwnServer(core).then((a) => { address = a; show(); }).catch((e) => log.warn(`server address: ${e.message}`));
     };
     on("server", (s) => { state = s.state; show(); });
     call("server.status").then((s) => { state ||= s.state; show(); }, () => {});

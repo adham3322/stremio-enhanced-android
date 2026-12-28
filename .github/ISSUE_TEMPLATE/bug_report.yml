@@ -29,11 +29,11 @@ body:
     id: versions
     attributes:
       label: Versions
-      description: App version, Android version, phone or tablet model. If a plugin is involved, its name and version.
+      description: App version, Android version, phone, tablet or TV model. If a plugin is involved, its name and version.
     validations:
       required: true
   - type: textarea
     id: log
     attributes:
       label: Log
-      description: Settings, General, Share log. Addresses and keys are taken out of it, but look it over before you attach it.
+      description: Settings, General, **Export log**. Addresses and keys are taken out of it, but look it over before you attach it.

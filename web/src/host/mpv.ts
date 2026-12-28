@@ -6,6 +6,7 @@ import { ipcMain, sendToPage } from "../shims/electron";
 import { onPrefs, prefs, setPref } from "./prefs";
 import { Resume } from "./resume";
 import { Loads, parseValue } from "./values";
+import { log } from "../log";
 
 const MPV = ENHANCED_API.MPV;
 const loads = new Loads();
@@ -33,7 +34,7 @@ function setPlaying(on: boolean) {
 
 function command(name: unknown, args: unknown[]) {
     const v = validateMpvCommand(name, args, "", { loadfileHasIndexArg: true });
-    if (!v.ok) return console.warn(`[Android] mpv command refused: ${v.reason}`);
+    if (!v.ok) return log.warn(`mpv command refused: ${v.reason}`);
     if (v.name === "loadfile" || v.name === "stop") {
         const loadId = loads.begin(v.name === "loadfile");
         clearTimeout(retry);
@@ -49,7 +50,7 @@ function command(name: unknown, args: unknown[]) {
 
 function setProperty(name: unknown, value: unknown) {
     const v = validateMpvSetProperty(name, value, "");
-    if (!v.ok) return console.warn(`[Android] mpv property refused: ${v.reason}`);
+    if (!v.ok) return log.warn(`mpv property refused: ${v.reason}`);
     let out = v.value;
     // Stremio picks desktop decoders: Android has its own
     if (v.name === "hwdec") out = value === "no" || prefs.decoder === "software" ? "no" : "mediacodec,mediacodec-copy";
@@ -81,7 +82,7 @@ function goQuiet() {
 for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, (e) => { if (e.isTrusted) quietUntil = 0; }, true);
 
 function observe(name: unknown) {
-    if (!isAllowedMpvReadProperty(name)) return console.warn(`[Android] mpv property refused: ${name}`);
+    if (!isAllowedMpvReadProperty(name)) return log.warn(`mpv property refused: ${name}`);
     // observing path again means a new player, which needs every value
     if (name === "path" && observed.has("path")) observed.clear();
     observed.add(name as string);
@@ -89,7 +90,7 @@ function observe(name: unknown) {
 }
 
 function observeForPlugin(name: unknown) {
-    if (!isAllowedMpvReadProperty(name)) return console.warn(`[Android] mpv property refused: ${name}`);
+    if (!isAllowedMpvReadProperty(name)) return log.warn(`mpv property refused: ${name}`);
     const known = cache.has(name as string) && !observedByPlugins.has(name as string);
     observedByPlugins.add(name as string);
     if (!known) return tell("mpv.observe", name);
@@ -178,7 +179,7 @@ function onMpv(e: { type: string; name: string; value: string | null; reason: nu
         if (loads.waiting) return ending.clear();
         const wait = resume.wait(reason, navigator.onLine);
         if (wait !== null) {
-            console.warn(`[Android] the stream was cut at ${Math.round(resume.position)} s: trying again`);
+            log.warn(`the stream was cut at ${Math.round(resume.position)} s: trying again`);
             retry = setTimeout(tryAgain, wait);
             return emit("mpv-prop-change", { name: "paused-for-cache", data: true });
         }

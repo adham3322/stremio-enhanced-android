@@ -4,7 +4,6 @@ import android.content.Context
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import android.view.SurfaceHolder
 import dev.jdtech.mpv.MPVLib
 import dev.jdtech.mpv.MPVLib.MpvEvent
@@ -30,6 +29,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
     private var video = "auto"
     // for trimPadding, on the worker only
     private var aspect = "no"
+    @Volatile private var described = false
     private val buffers = mutableMapOf<String, Size>()
 
     init {
@@ -58,7 +58,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         mpv.observeProperty(GAMMA, MPVLib.MpvFormat.MPV_FORMAT_STRING)
     }
 
-    private fun run(what: () -> Unit) = worker.submit { try { what() } catch (e: Exception) { Log.w("MpvPlayer", e) } }
+    private fun run(what: () -> Unit) = worker.submit { try { what() } catch (e: Exception) { AppLog.warn("player", "$e") } }
 
     fun command(args: Array<String>) { run { mpv.command(args) } }
     fun set(name: String, value: String) {
@@ -103,8 +103,20 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
             mpv.detachSurface()
         }
         // Android takes the surface away when this returns
-        try { done.get(2, TimeUnit.SECONDS) } catch (_: TimeoutException) { Log.w("MpvPlayer", "mpv still uses the surface") }
+        try { done.get(2, TimeUnit.SECONDS) } catch (_: TimeoutException) { AppLog.warn("player", "mpv still uses the surface") }
     }
+
+    /** One line per film for the log: what it is and how it's played. */
+    private fun describe() { run {
+        if (described) return@run
+        described = true
+        fun of(name: String) = mpv.getPropertyString(name)?.takeIf { it.isNotEmpty() && it != "no" }
+        val video = of("current-tracks/video/codec")?.let {
+            "$it ${of("video-params/w")}x${of("video-params/h")} ${of("video-params/gamma") ?: ""}, decoder ${of("hwdec-current") ?: "software"}"
+        }
+        val sound = of("current-tracks/audio/codec")?.let { "$it ${of("audio-params/channel-count")} channels, through ${of("current-ao")}" }
+        AppLog.info("player", "playing ${video ?: "no video"}; ${sound ?: "no sound"}")
+    } }
 
     /** Dolby Vision from UHD discs has two layers. mpv keeps frames back to pair them, and a decoder tied to the surface runs out. */
     private fun twoLayers() { run {
@@ -146,15 +158,16 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
 
     override fun event(eventId: Int) {
         val type = when (eventId) {
-            MpvEvent.MPV_EVENT_START_FILE -> { hdr = null; "start" }
+            MpvEvent.MPV_EVENT_START_FILE -> { hdr = null; described = false; "start" }
             MpvEvent.MPV_EVENT_FILE_LOADED -> { twoLayers(); "loaded" }
-            MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> { trimPadding(); "restart" }
+            MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> { trimPadding(); describe(); "restart" }
             else -> return
         }
         report(JSONObject().put("type", type))
     }
     override fun eventEndFile(reason: Int, error: Int) {
         sentTime = -1.0
+        if (error != 0) AppLog.warn("player", errorText(error))
         report(JSONObject().put("type", "end").put("reason", reason).put("error", errorText(error)))
     }
     override fun eventProperty(property: String) { if (property != GAMMA) reportProperty(property, null) }
@@ -180,7 +193,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
 
     override fun logMessage(prefix: String, level: Int, text: String) {
         BUFFER_SIZE.find(text)?.let { trimPadding(Size(it.groupValues[1].toInt(), it.groupValues[2].toInt())) }
-        if (level <= MPVLib.MpvLogLevel.MPV_LOG_LEVEL_WARN) Log.w("mpv", "[$prefix] ${text.trim()}")
+        if (level <= MPVLib.MpvLogLevel.MPV_LOG_LEVEL_WARN) AppLog.warn("player", "mpv $prefix: $text")
     }
 
     private fun errorText(code: Int) = when (code) {

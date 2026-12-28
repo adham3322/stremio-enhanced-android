@@ -27,6 +27,8 @@ Fixed:
 - An error in Stremio's page, such as when the title changed while the list of episodes was open, left the app black until you restarted it. The page now loads again by itself.
 - The list of episodes had the film showing through it.
 - A tap where the hidden timeline or buttons are skipped, opened a menu or left the player. It only shows the controls now.
+- The keyboard squeezed the film and the player's buttons into the space above it. They stay where they are now, and only the menu you type in moves up.
+- The log for bug reports was mostly Android's own messages. It now has one line per event, says what was played and how, and keeps what happened before a crash.
 - Stremio's volume picture showed in the middle of the player while a film loaded.
 - Holding the + and - buttons for the subtitles now keeps counting.
 - Subtitles inside the video were a third too small.

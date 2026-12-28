@@ -7,7 +7,6 @@ import android.content.ServiceConnection
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.util.Log
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -63,7 +62,7 @@ class ServerControl(private val context: Context, private val changed: (JSONObje
         deaths = 0
         val mine = ++run
         if (script.ready) {
-            runCatching { if (updates) script.useNext() }.onFailure { Log.w("server", "update not used: ${it.message}") }
+            runCatching { if (updates) script.useNext() }.onFailure { AppLog.warn("server", "update not used: ${it.message}") }
             if (script.ready) return bind(mine)
         }
         progress = 0
@@ -114,7 +113,7 @@ class ServerControl(private val context: Context, private val changed: (JSONObje
     private fun goBack(): Boolean {
         val version = script.installed
         if (!runCatching { script.reject() }.getOrDefault(false)) return false
-        Log.w("server", "$version doesn't work here, going back")
+        AppLog.warn("server", "$version doesn't work here, going back")
         start()
         return true
     }
@@ -128,7 +127,7 @@ class ServerControl(private val context: Context, private val changed: (JSONObje
                 if (newest != null && newest != script.waiting) script.download(newest) {}
                 if (!updates) script.dropNext()
                 settings.edit().putLong("serverChecked", System.currentTimeMillis()).apply()
-            }.onFailure { Log.w("server", "no update: ${it.message}") }
+            }.onFailure { AppLog.warn("server", "no update: ${it.message}") }
             main.post { changed(status()) }
         }
     }
@@ -139,7 +138,14 @@ class ServerControl(private val context: Context, private val changed: (JSONObje
         try { c.responseCode == 200 } finally { c.disconnect() }
     }.getOrDefault(false)
 
-    private fun update(newState: String, why: String = "") { state = newState; error = why; changed(status()) }
+    private fun update(newState: String, why: String = "") {
+        // a download says "downloading" for every percent
+        if (newState != state && newState == "failed") AppLog.warn("server", "failed: $why")
+        else if (newState != state) AppLog.info("server", if (newState == "running") "running ${script.installed}" else newState)
+        state = newState
+        error = why
+        changed(status())
+    }
 
     // not the usual 11470: Stremio's own app may hold it
     companion object {

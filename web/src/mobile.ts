@@ -10,6 +10,7 @@ import { onDraw } from "./page";
 import { closeLayer, closePlayerMenu, inPlayer } from "./player";
 import { backInPlayer, refocus } from "./tv";
 import css from "./mobile.css";
+import { log } from "./log";
 
 const LABELS: Record<string, string> = { "Open Plugins Folder": "Add from a file", "Open Themes Folder": "Add from a file" };
 
@@ -94,5 +95,5 @@ export function setupMobile() {
         settingsBuilder.removeItem(file);
         settingsBuilder.addItem(type, file, { ...meta });
     });
-    console.info(`[Android] Stremio Enhanced Android ${boot.app.version}`);
+    log.info(`Stremio Enhanced Android ${boot.app.version}`);
 }

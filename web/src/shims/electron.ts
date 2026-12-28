@@ -1,5 +1,6 @@
 // Electron's renderer and main sides in one place: channels are answered by the handlers in host/
 import { tell } from "../native";
+import { log } from "../log";
 
 type Handler = (event: any, ...args: any[]) => unknown;
 const handlers = new Map<string, Handler>();
@@ -9,7 +10,7 @@ const add = (map: Map<string, Handler[]>, channel: string, fn: Handler) => void 
 
 export function sendToPage(channel: string, ...args: unknown[]): void {
     for (const fn of pageListeners.get(channel) ?? []) {
-        try { fn({}, ...args); } catch (e) { console.error(`[Android] ${channel} listener failed:`, e); }
+        try { fn({}, ...args); } catch (e) { log.error(`${channel} listener failed: ${(e as Error)?.stack ?? e}`); }
     }
 }
 const event = () => ({ sender: { send: sendToPage }, returnValue: undefined as unknown });

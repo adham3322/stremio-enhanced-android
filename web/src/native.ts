@@ -1,4 +1,6 @@
 // The channel to the app (WebBridge.kt): calls with replies, and events
+import { log } from "./log";
+
 type Port = { postMessage(message: string): void; onmessage: ((e: { data: string }) => void) | null };
 export interface AppInfo { version: string; server: string; tests?: boolean; device: "phone" | "tablet" | "tv"; page?: string }
 
@@ -22,7 +24,7 @@ if (port) {
         const m = parse(e.data);
         if (m.ev) {
             for (const fn of listeners.get(m.ev) ?? []) {
-                try { fn(m.d); } catch (err) { console.error(`[Android] ${m.ev} listener failed:`, err); }
+                try { fn(m.d); } catch (err) { log.error(`${m.ev} listener failed: ${(err as Error)?.stack ?? err}`); }
             }
             return;
         }
@@ -44,7 +46,7 @@ export function call<T = any>(method: string, ...args: unknown[]): Promise<T> {
 
 // no reply expected: failures only reach the log
 export function tell(method: string, ...args: unknown[]): void {
-    call(method, ...args).catch((e) => console.warn(`[Android] ${method}: ${e.message}`));
+    call(method, ...args).catch((e) => log.warn(`${method}: ${e.message}`));
 }
 
 export function on(event: string, fn: (data: any) => void): void {
