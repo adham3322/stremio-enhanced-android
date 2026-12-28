@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- for when there's no page to show; looks like Stremio's own empty screens -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/notice_background"
+    android:clickable="true"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="32dp">
+
+    <ImageView
+        android:layout_width="80dp"
+        android:layout_height="80dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/notice_logo" />
+
+    <TextView
+        android:id="@+id/title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:fontFamily="sans-serif"
+        android:gravity="center"
+        android:textColor="#e6ffffff"
+        android:textFontWeight="700"
+        android:textSize="22sp" />
+
+    <TextView
+        android:id="@+id/text"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:maxWidth="360dp"
+        android:textColor="#99ffffff"
+        android:textSize="16sp" />
+
+    <Button
+        android:id="@+id/again"
+        android:layout_width="wrap_content"
+        android:layout_height="56dp"
+        android:layout_marginTop="28dp"
+        android:background="@drawable/notice_button"
+        android:minWidth="200dp"
+        android:paddingHorizontal="32dp"
+        android:stateListAnimator="@null"
+        android:text="@string/try_again"
+        android:textAllCaps="false"
+        android:textColor="#ffffff"
+        android:textFontWeight="700"
+        android:textSize="16sp" />
+</LinearLayout>

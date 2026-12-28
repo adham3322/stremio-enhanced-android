@@ -23,6 +23,7 @@ Fixed:
 
 - Nothing played while Stremio's own app was installed and paused in the background. The streaming server now has a port of its own, 11480.
 - A film goes on where it was after the connection drops, instead of stopping for good.
+- "Can't reach Stremio" goes away by itself once the connection is back. It used to stay in front even after Stremio had loaded.
 - The film pauses when headphones are unplugged. If a StremioSync room starts it again, it goes silent instead.
 - Paste buttons work, in Stremio and in plugins. Reading the clipboard only works right after you touch the screen.
 - Plugins hear about it when the sound is muted or unmuted.

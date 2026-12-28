@@ -19,20 +19,22 @@ import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
+import android.net.ConnectivityManager
+import android.net.Network
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
 import android.os.Message
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.util.Rational
-import android.view.Gravity
 import android.view.KeyEvent
 import android.view.SurfaceView
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
-import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
@@ -44,7 +46,6 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.FrameLayout
-import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -72,6 +73,12 @@ class MainActivity : ComponentActivity() {
     private lateinit var session: MediaSession
     private lateinit var audio: AudioManager
     private var notice: View? = null
+    private var failed = false   // the last load didn't get through
+    private val online = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = retry()
+        // a sleeping phone blocks the network without losing it
+        override fun onBlockedStatusChanged(network: Network, blocked: Boolean) { if (!blocked) retry() }
+    }
     private var ready = false
 
     private var inPlayer = false
@@ -131,6 +138,7 @@ class MainActivity : ComponentActivity() {
         server = ServerControl(this) { bridge.event("server", it) }
         session = createSession()
         ContextCompat.registerReceiver(this, unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED)
+        getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(online, Handler(mainLooper))
         ready = true
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -167,9 +175,12 @@ class MainActivity : ComponentActivity() {
                 openOutside(request.url.toString())
                 return true
             }
-            override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) { bridge.loading() }
+            override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) { bridge.loading(); failed = false }
+            override fun onPageFinished(view: WebView, url: String) { if (!failed) hideNotice() }
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                if (request.isForMainFrame) showNotice(R.string.offline_title, R.string.offline_text) { view.loadUrl(HOME) }
+                if (!request.isForMainFrame) return
+                failed = true
+                showNotice(R.string.offline_title, R.string.offline_text) { hideNotice(); view.loadUrl(HOME) }
             }
             // the page's process ran out of memory or crashed: start over rather than close the app
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean { recreate(); return true }
@@ -357,6 +368,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         held = false
         if (!ready) return
+        retry()
         PlaybackService.stop(this)
         bridge.event("visible", JSONObject().put("visible", true))
     }
@@ -364,6 +376,7 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
         if (!ready) return
         unregisterReceiver(unplugged)
+        getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(online)
         PlaybackService.stop(this)
         audio.abandonAudioFocusRequest(focus)
         server.stop()
@@ -431,20 +444,23 @@ class MainActivity : ComponentActivity() {
 
     private fun askForNotifications() { if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
 
+    private fun retry() { if (ready && failed) web.loadUrl(HOME) }
+
+    private fun hideNotice() {
+        (notice?.parent as? ViewGroup)?.removeView(notice)
+        notice = null
+    }
+
     private fun showNotice(title: Int, text: Int, again: () -> Unit) {
-        notice?.let(root::removeView)
-        notice = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setBackgroundColor(getColor(R.color.background))
-            isClickable = true
-            val pad = (24 * resources.displayMetrics.density).toInt()
-            setPadding(pad, pad, pad, pad)
-            addView(TextView(context).apply { setText(title); textSize = 20f; setTextColor(Color.WHITE); gravity = Gravity.CENTER })
-            addView(TextView(context).apply { setText(text); textSize = 15f; setTextColor(Color.LTGRAY); gravity = Gravity.CENTER; setPadding(0, pad / 2, 0, pad) })
-            addView(Button(context).apply { setText(R.string.try_again); setOnClickListener { notice?.let(root::removeView); notice = null; again() } }, WRAP_CONTENT, WRAP_CONTENT)
+        hideNotice()
+        notice = layoutInflater.inflate(R.layout.notice, root, false).apply {
+            findViewById<TextView>(R.id.title).setText(title)
+            findViewById<TextView>(R.id.text).setText(text)
+            findViewById<Button>(R.id.again).setOnClickListener { again() }
         }
-        root.addView(notice, MATCH_PARENT, MATCH_PARENT)
+        // over the root, so it also reaches behind the system bars
+        addContentView(notice, ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        notice?.findViewById<Button>(R.id.again)?.requestFocus()
     }
 
     private companion object { const val HOME = "https://web.stremio.com/" }
