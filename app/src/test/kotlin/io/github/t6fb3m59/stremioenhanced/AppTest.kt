@@ -104,4 +104,13 @@ class AppTest {
         put(".", "1.0.0")
         assertFalse(script.ready)
     }
+
+    @Test fun externalPlayers() {
+        val vlc = PlayerLink.parse("intent://films.example/a%20b.mkv?key=1#Intent;package=org.videolan.vlc;type=video;scheme=https;end")
+        assertEquals(PlayerLink.Film("https://films.example/a%20b.mkv?key=1", "org.videolan.vlc"), vlc)
+        val any = PlayerLink.parse("intent://127.0.0.1:11480/abc/0#Intent;type=video/any;scheme=https;end")
+        assertEquals(PlayerLink.Film("http://127.0.0.1:11480/abc/0", null), any)
+        for (bad in listOf("intent://x/a#Intent;type=text/html;scheme=https;end", "intent://x/a#Intent;type=video;scheme=file;end",
+            "intent://x/a#Intent;type=video;scheme=https;package=a/b;end", "intent:#Intent;component=a.b/.C;end", "https://x/a")) assertNull(bad, PlayerLink.parse(bad))
+    }
 }

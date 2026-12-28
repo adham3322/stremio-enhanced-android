@@ -38,7 +38,11 @@ export const expectedAway = (state: string, address: string) => address.startsWi
 export function setupCore() {
     let core: any, onEvent: any;
     let state = "", address = "";
-    const show = () => document.documentElement?.classList.toggle("enhanced-server-away", expectedAway(state, address));
+    const show = () => {
+        document.documentElement?.classList.toggle("enhanced-server-away", expectedAway(state, address));
+        // casting goes through the server, and the phone's own can't: its button would search forever
+        document.documentElement?.classList.toggle("enhanced-no-cast", address.startsWith(boot.app.server));
+    };
     const check = () => {
         if (!core) return;
         useOwnServer(core).then((a) => { address = a; show(); }).catch((e) => console.warn(`[Android] server address: ${e.message}`));

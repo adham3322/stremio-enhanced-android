@@ -8,4 +8,5 @@
     <string name="old_webview_text">Update Android System WebView (or Chrome) in the Play Store, then try again.</string>
     <string name="playback_channel">Playback</string>
     <string name="share_log">Share log</string>
+    <string name="no_player">That player isn\'t installed</string>
 </resources>

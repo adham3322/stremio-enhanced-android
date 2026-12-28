@@ -19,6 +19,33 @@
 /* a TV is always full screen */
 html.enhanced-device-tv :is([class*="player-button-"],
     [class*="horizontal-nav-bar-container-"] [class*="buttons-container-"] > [class*="button-container-"]:not([class*="menu-button"], #stremiosync-dock)) { display: none !important; }
+/* the player always fills a phone's screen */
+html.enhanced-device-phone [class*="player-actions-"] [class*="player-button-"] { display: none !important; }
+/* the cast button, by its picture: it has no name */
+html.enhanced-no-cast [class*="control-bar-button-"]:has(path[d^="M91.54 104c-26.29"]) { display: none !important; }
+/* settings for a window, a keyboard and Discord on the same computer */
+html.enhanced-android :is([data-row="quit"], [data-row="esc"], [data-row="discord"], [data-row="seekShift"]) { display: none !important; }
+html.enhanced-android [class*="group-"]:has([data-row="quit"], [data-row="discord"]):not(:has([data-row]:not([data-row="quit"], [data-row="esc"], [data-row="discord"]))) { display: none !important; }
+
+/* the play button in the middle (touch.ts), and how far two taps skipped */
+#enhanced-play {
+    position: absolute; z-index: 0; top: 50%; left: 50%; width: 4.5rem; height: 4.5rem; margin: -2.25rem 0 0 -2.25rem; padding: 1.1rem;
+    box-sizing: border-box; border-radius: 50%; color: var(--player-foreground-color, #fff); background: rgba(0, 0, 0, 0.45);
+    transition: opacity 0.15s; -webkit-tap-highlight-color: transparent;
+}
+#enhanced-play svg { display: block; width: 100%; height: 100%; }
+#enhanced-play:active { background: rgba(0, 0, 0, 0.65); }
+#enhanced-play.away, [class*="overlayHidden"] > #enhanced-play { opacity: 0; pointer-events: none; }
+/* Stremio's own notes (speed, picture size) would cover it */
+html:is(.enhanced-device-phone, .enhanced-device-tablet) [class*="indicator-layer"] { top: 18% !important; bottom: auto !important; }
+.enhanced-skip {
+    position: absolute; z-index: 0; top: 35%; padding: 0.6rem 1.2rem; border-radius: 2rem; transform: translateY(-50%); pointer-events: none;
+    font-size: 1.2rem; font-weight: 600; color: var(--player-foreground-color, #fff); background: rgba(0, 0, 0, 0.45);
+    animation: enhanced-skip 0.8s ease-out forwards;
+}
+.enhanced-skip.back { left: 16%; }
+.enhanced-skip.on { right: 16%; }
+@keyframes enhanced-skip { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
 /* only the video shows in the small window */
 html.enhanced-android-pip body > * { visibility: hidden !important; }
 /* mpv draws under the page: upstream's own canvas would cover it */

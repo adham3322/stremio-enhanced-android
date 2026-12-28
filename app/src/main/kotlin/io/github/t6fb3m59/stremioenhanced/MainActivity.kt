@@ -380,10 +380,16 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
         val uri = Uri.parse(url)
         when (uri.scheme?.lowercase()) {
             "stremio" -> bridge.link(url)
+            "intent" -> PlayerLink.parse(url)?.let(::playElsewhere)
             "http", "https", "mailto", "rtsp", "vlc", "magnet" -> try {
                 startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             } catch (_: ActivityNotFoundException) { Toast.makeText(this, url, Toast.LENGTH_LONG).show() }
         }
+    }
+
+    private fun playElsewhere(film: PlayerLink.Film) {
+        try { startActivity(PlayerLink.intent(film).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        catch (_: ActivityNotFoundException) { Toast.makeText(this, R.string.no_player, Toast.LENGTH_LONG).show() }
     }
 
     private fun openLinkSettings() {

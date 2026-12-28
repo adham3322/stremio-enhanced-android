@@ -7,6 +7,7 @@ import { setupMpv } from "./host/mpv";
 import { setupLogo } from "./logo";
 import { adaptSettings, setupMobile } from "./mobile";
 import { setupSearch } from "./search";
+import { setupTouch } from "./touch";
 import { setupTv, setupTvKeys } from "./tv";
 import { contextBridge, webFrame } from "./shims/electron";
 import { STORAGE_KEYS } from "@enhanced/constants/index";
@@ -44,7 +45,7 @@ function start() {
     if (boot.app.device === "tv") setupTvKeys();
     document.addEventListener("DOMContentLoaded", () => {
         document.documentElement.classList.add("enhanced-android", `enhanced-device-${boot.app.device}`);
-        if (boot.app.device === "tv") setupTv();
+        if (boot.app.device === "tv") setupTv(); else setupTouch();
         setupLogo();
         setupTransparencyBridge();
     }, { once: true });

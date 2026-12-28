@@ -58,6 +58,14 @@ export function setupMobile() {
         setTimeout(showFound, 150);
     });
 
+    // two taps skip that far on a touch screen (touch.ts); other languages keep Stremio's words
+    if (boot.app.device !== "tv") {
+        new MutationObserver(() => {
+            const label = document.querySelector('[data-row="seek"] [class*="label-"]')?.firstChild;
+            if (label?.nodeValue === "Arrow keys seek time") label.nodeValue = "Double tap to skip";
+        }).observe(document.getElementById("app") ?? document.body, { childList: true, subtree: true });
+    }
+
     // the system's back button: the app asks, as only the page knows what is open
     on("back", () => {
         const modals = document.querySelectorAll<HTMLElement>(".enhanced-modal-backdrop");
