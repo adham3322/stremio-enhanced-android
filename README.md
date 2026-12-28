@@ -11,7 +11,7 @@
 
 Stremio with plugins and themes, on your phone, tablet or TV.
 
-![The player on a phone: large pause and skip buttons in the middle, the seek bar with the intro marked by a plugin, and Stremio's buttons along the bottom](docs/player.jpg)
+![The player on a phone: large pause and skip buttons in the middle, the seek bar with the intro and the credits marked by a plugin, and Stremio's buttons along the bottom](docs/player.jpg)
 
 ![Three phone screens: the board, the installed plugins, and StremioSync's menu for watching together](docs/phone.png)
 
