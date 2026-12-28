@@ -128,6 +128,16 @@ function addClose(menu: Element) {
     menu.append(button);
 }
 
+/** The list opens at the episode that plays. Stremio opens it at the first one. */
+let list: Element | null = null;
+function showCurrent() {
+    const now = playerBox()?.querySelector('[class*="side-drawer-layer"] > [class*="videos-"]') ?? null;
+    if (now === list) return;
+    list = now;
+    const row = now?.querySelector<HTMLElement>('[class*="selected-"]');
+    if (now && row) now.scrollTop += row.getBoundingClientRect().top - now.getBoundingClientRect().top - (now.clientHeight - row.offsetHeight) / 3;
+}
+
 function makeButton(id: string, press: () => void) {
     const button = document.createElement("div");
     button.id = id;
@@ -152,6 +162,7 @@ function setupButtons() {
         const own = playButton(), icon = own?.querySelector("svg"), box = playerBox();
         const shows = (layers: string) => [...box!.querySelectorAll(layers)].some(hasSize);
         box!.querySelectorAll('[class*="menu-layer"]:not([class*="next-video-popup"])').forEach(addClose);
+        showCurrent();
         const covered = !own || !!openPlayerMenu() || shows('[class*="error-layer"], [class*="next-video-popup"]');
         button.classList.toggle("away", covered || own.classList.contains("disabled") || shows('[class*="buffering-layer"]'));
         // these stay while it loads: the next tap would miss them

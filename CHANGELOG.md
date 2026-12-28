@@ -10,6 +10,7 @@ Added:
 - The player works by touch: a tap shows or hides the controls, buttons in the middle pause and skip, two taps on a side skip too, and holding plays at double speed. Before, every tap paused the film.
 - The list of episodes opens from the bottom bar of the player, as in Stremio's own Android app, and no longer from an arrow on the edge of the picture. Play is only in the middle now, and the volume is on the device's own buttons.
 - On phones, the speed, audio and other small menus of the player open as a sheet on the side with a close button, like the subtitles.
+- On phones, the list of episodes has room for four or five instead of one, and opens at the one you're watching. The list of subtitles has more room too.
 - Stremio's page still updates by itself, but if an update breaks something you can go back: Settings, Updates, **Stremio's version**. If the version you pick doesn't start, the app returns to the newest.
 - **Play in external player** works. Before, nothing happened.
 
