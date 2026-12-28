@@ -17,6 +17,8 @@ const observedByPlugins = new Set<string>();   // apart, so a plugin asking for 
 const cache = new Map<string, unknown>();
 const ALWAYS = ["pause", "time-pos", "duration", "chapter-list", "path", "video-params", "track-list"];
 
+const OF_A_FILE = new Set(["time-pos", "duration", "chapter-list", "path", "video-params", "track-list"]);
+
 const raw = (payload: object) => sendToPage(MPV.SHELL_IPC_TO_RENDERER, JSON.stringify(payload));
 export const emit = (name: string, data: unknown) => raw({ id: 1, type: 1, object: "transport", args: [name, data] });
 
@@ -144,6 +146,8 @@ const END_REASONS: Record<number, string> = { 0: "eof", 2: "stop", 3: "quit", 4:
 function onMpv(e: { type: string; name: string; value: string | null; reason: number; error: string }) {
     if (e.type === "prop") {
         const data = parseValue(e.name, e.value);
+        // a length from the film before makes Stremio take the next one for a live stream
+        if (data !== null && OF_A_FILE.has(e.name) && loads.stale) return;
         // mpv clears these as a file ends, before saying so: Stremio would read 0 and ignore the end
         if (data === null && (e.name === "time-pos" || e.name === "chapter-list" || e.name === "track-list")) return;
         // and these mean the end to plugins: held back until it's known whether the film goes on

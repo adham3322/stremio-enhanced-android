@@ -38,6 +38,8 @@ export class Loads {
         if (this.current === null || this.loaded !== this.current || this.sent === this.current) return null;
         return (this.sent = this.current);
     }
+    // mpv still talks about a file that was stopped or replaced
+    get stale() { return this.active !== this.current; }
     get waiting() { return this.pending.length > 0; }
     // the same load once more: a playlist's redirect, or a dropped connection
     again() {

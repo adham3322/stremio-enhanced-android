@@ -8,12 +8,14 @@ Added:
 
 - Torrents: Stremio's streaming server keeps itself up to date, and goes back to the version before if an update doesn't work. You can turn that off with **Keep the server up to date** in Settings, Streaming Server.
 
+
 Changed:
 
 - Torrents: Stremio's streaming server 4.25.2. The app downloads it the next time it starts the server.
 
 Fixed:
 
+- After the app had just started, the first film often had no length: the seek bar stayed at zero and skipping didn't work.
 - Many films were drawn slightly too flat, by about 1%, with a few extra rows at the bottom. The size and the edges are right now, and that replaces the earlier fix for the green line under AV1 videos.
 - Tablets: the full screen button works outside the player too, and a film follows how you hold the tablet. The landscape setting, which Android ignores there, is gone from tablets.
 - Settings: a section opens at its top, and what you find with the settings search is on the screen.

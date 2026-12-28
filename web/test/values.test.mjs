@@ -53,3 +53,16 @@ test("versions are ordered", () => {
     order.forEach((a, i) => order.forEach((b, j) => assert.equal(isNewer(a, b), i > j, `${a} > ${b}`)));
     assert.equal(isNewer("nightly", "0.1.0"), false);
 });
+
+test("what mpv says about a replaced file is stale until the new one starts", () => {
+    const loads = new Loads();
+    assert.equal(loads.stale, false);
+    loads.begin(true); loads.startFile();
+    assert.equal(loads.stale, false);
+    loads.begin(false); loads.begin(true);
+    assert.equal(loads.stale, true);
+    loads.startFile();
+    assert.equal(loads.stale, false);
+    loads.again();   // the same film once more
+    assert.equal(loads.stale, false);
+});
