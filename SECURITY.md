@@ -9,7 +9,7 @@ Report security issues as normal [GitHub issues](../../issues) on this repositor
 - **Stremio:** the app shows `web.stremio.com`, so Stremio sees what it sees in a browser. Your account, library and addons go through Stremio's page as usual.
 - **Your addons, and the video sources you pick.** They see your IP address, as on any device.
 - **GitHub:** the marketplace list, plugins and themes you install, their update checks, and the check for new versions of this app. If you pick an earlier version of Stremio, its files come from Stremio's repository there. Nothing about you is sent along.
-- **Stremio's download server,** if you turn on torrents: for the streaming server and its updates. Once a day while the server is in use, the app reads the current version number from Stremio's repository on GitHub. **Keep the server up to date** turns both the check and the updates off.
+- **Stremio's download server,** unless you turn the streaming server off: for the server and its updates. When it's first downloaded, and then once a day while it's in use, the app reads the current version number from Stremio's repository on GitHub. **Keep the server up to date** turns both the check and the updates off.
 - **Plugins** connect to wherever they want. Their own pages say where.
 
 There are no analytics and no server of our own.
@@ -22,10 +22,10 @@ Stremio Enhanced's own limits on plugins apply here too: which commands the vide
 
 ## The streaming server
 
-- It's off until you turn it on. Stremio's server is closed source, so the app doesn't ship it: it's downloaded over HTTPS, from Stremio's own address only.
-- It updates by itself, to the version Stremio's desktop app uses. Stremio publishes no signatures or hashes, so for updates the app relies on that address and the encrypted connection. The version the app was made with is checked against its SHA-256. To run only that one, turn off **Keep the server up to date** before you turn on torrents.
+- It's on by default. Stremio's server is closed source, so the app doesn't ship it: it's downloaded over HTTPS when the app first starts, from Stremio's own address only. Turn off **Use the streaming server** in Settings, Streaming Server, and it no longer runs.
+- It updates by itself, to the version Stremio's desktop app uses. Stremio publishes no signatures or hashes, so for updates the app relies on that address and the encrypted connection. The version the app was made with is checked against its SHA-256. Turn off **Keep the server up to date** to stay on the version you have.
 - It listens on `127.0.0.1` only, so other devices on your network can't reach it. Other apps on the same phone can.
-- Torrents show your IP address to everyone sharing them, and you upload while you watch. The app says so before you turn it on.
+- Torrents show your IP address to everyone sharing them, and you upload while you watch. This only happens when you play one: debrid and direct links don't use the server.
 
 ## On the phone
 

@@ -6,7 +6,7 @@
 
 **A sign-in or addon install opens another Stremio app.** Both apps can open `stremio://` links. Go to Settings, General, **Open links in this app**, and turn the links on there. Turn them off for the other app if Android doesn't let you.
 
-**"Streaming server is not available".** You see this when you open a torrent while torrents are off, when the phone's server failed, or when another computer's server doesn't answer. Debrid and direct links play without it. For torrents, turn on **Play torrents on this device** in Settings, Streaming Server.
+**"Streaming server is not available".** You see this when the server is turned off or still being downloaded, when it failed, or when another computer's server doesn't answer. Debrid and direct links play without it. For torrents, look in Settings, Streaming Server: **Use the streaming server** should be on, and **Status** says what it's doing.
 
 **The streaming server shows "Stopped".** Press **Restart** next to it. If it says the file isn't the one this version of the app was made for, update the app.
 

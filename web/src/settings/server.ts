@@ -1,4 +1,4 @@
-// Torrents on the phone: Stremio's streaming server, run by the app (ServerService.kt)
+// Stremio's streaming server, run by the app (ServerService.kt)
 import { createButton, createOptionRow, createToggleOption } from "@enhanced/components/ui-controls/uiControls";
 import { call, on } from "../native";
 import { showMessage } from "../host/dialog";
@@ -35,18 +35,9 @@ on("server", (s: ServerStatus) => {
 
 export function buildServerCategoryContent(category: HTMLElement): void {
     const option = createToggleOption({
-        id: "android-server", label: "Play torrents on this device", checked: false,
-        description: "Runs Stremio's streaming server in the background. It's downloaded from Stremio the first time (about 5 MB). Debrid and direct links play without it.",
-        onChange: async (v: boolean) => {
-            if (v && localStorage.getItem("androidTorrentNotice") !== "1") {
-                const answer = await showMessage("Torrents show your IP address",
-                    "Everyone sharing a torrent can see your IP address, and you upload while you watch. Use a VPN if that matters to you.",
-                    ["Turn on", "Cancel"], 1);
-                if (answer !== 0) { option.setChecked(false); return; }
-                localStorage.setItem("androidTorrentNotice", "1");
-            }
-            await call("server.enable", v).catch(failed);
-        },
+        id: "android-server", label: "Use the streaming server", checked: true,
+        description: "Stremio's own server, running on this device. Torrents need it; debrid and direct links don't. Everyone sharing a torrent can see your IP address, and you upload while you watch.",
+        onChange: (v: boolean) => void call("server.enable", v).catch(failed),
     });
     const updates = createToggleOption({
         id: "android-server-updates", label: "Keep the server up to date", checked: true,
@@ -58,7 +49,7 @@ export function buildServerCategoryContent(category: HTMLElement): void {
     const status = statusRow.querySelector(".enhanced-option-description") as HTMLElement;
     status.id = "android-server-status";
     category.append(option.row, updates.row, statusRow, createOptionRow({
-        label: "Another computer's server", description: "To use a server on your network instead, turn this one off and add its address in Settings, Streaming.",
+        label: "Another computer's server", description: "To use a server on your network instead, turn this one off and set its address in Settings, Streaming.",
         content: document.createElement("span"),
     }));
     restart.hidden = true;

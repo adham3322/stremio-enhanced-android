@@ -26,7 +26,7 @@ class ServerControl(private val context: Context, private val changed: (JSONObje
     private var error = ""
     private var progress = 0
 
-    val enabled get() = settings.getBoolean("server", false)
+    val enabled get() = settings.getBoolean("server", true)
     private val updates get() = settings.getBoolean("serverUpdates", true)
 
     private val connection = object : ServiceConnection {
@@ -54,6 +54,9 @@ class ServerControl(private val context: Context, private val changed: (JSONObje
         settings.edit().putBoolean("serverUpdates", on).remove("serverChecked").apply()
         if (on) { if (state == "running") lookForUpdate() } else worker.execute { if (!updates) script.dropNext(); main.post { changed(status()) } }
     }
+
+    /** The connection is back: tries a download that failed again. */
+    fun retry() { if (state == "failed" && !script.ready) start() }
 
     fun restart() { if (enabled) { stop(); start() } }
 

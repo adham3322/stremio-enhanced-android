@@ -6,7 +6,8 @@ All notable changes to this project are listed here. Versions follow [SemVer](ht
 
 Added:
 
-- Torrents: Stremio's streaming server keeps itself up to date, and goes back to the version before if an update doesn't work. You can turn that off with **Keep the server up to date** in Settings, Streaming Server.
+- Torrents work from the start: Stremio's streaming server is on by default and downloaded when the app first opens. This also turns it on when you update from 0.2, unless you had turned it off yourself. The setting is now called **Use the streaming server**, in Settings, Streaming Server.
+- The streaming server keeps itself up to date, and goes back to the version before if an update doesn't work. You can turn that off with **Keep the server up to date**.
 - The player works by touch: a tap shows or hides the controls, buttons in the middle pause and skip, two taps on a side skip too, and holding plays at double speed. Before, every tap paused the film.
 - The list of episodes opens from the bottom bar of the player, as in Stremio's own Android app, and no longer from an arrow on the edge of the picture. The volume is on the device's own buttons.
 - Play and the skip buttons are large and in the middle of the player, the next episode is in the top right corner, where you don't touch it by accident, and the other buttons use the whole width of the bottom bar.
@@ -19,7 +20,7 @@ Added:
 Changed:
 
 - Buttons and settings that do nothing on Android are gone: casting with the phone's own server, the full screen button in a phone's player, quitting on close, the Escape key, the Shift key and Discord.
-- Torrents: Stremio's streaming server 4.25.2. The app downloads it the next time it starts the server.
+- Stremio's streaming server 4.25.2.
 
 Fixed:
 

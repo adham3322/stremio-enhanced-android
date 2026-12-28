@@ -25,7 +25,7 @@ export function adaptSettings() {
 }
 const SUMMARIES: Record<string, string> = {
     player: "Picture-in-picture, video, and decoder", general: "Links and bug reports",
-    server: "Play torrents on this device", updates: "Version and updates",
+    server: "Stremio's server, for torrents", updates: "Version and updates",
 };
 
 export function setupMobile() {

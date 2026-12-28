@@ -512,7 +512,11 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
         if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
-    private fun retry() { if (ready && failed) web.loadUrl(HOME) }
+    private fun retry() {
+        if (!ready) return
+        if (failed) web.loadUrl(HOME)
+        server.retry()
+    }
 
     private fun hideNotice() {
         (notice?.parent as? ViewGroup)?.removeView(notice)
