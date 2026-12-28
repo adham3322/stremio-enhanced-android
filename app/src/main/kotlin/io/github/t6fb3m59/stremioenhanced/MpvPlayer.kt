@@ -1,0 +1,144 @@
+package io.github.t6fb3m59.stremioenhanced
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.view.SurfaceHolder
+import dev.jdtech.mpv.MPVLib
+import dev.jdtech.mpv.MPVLib.MpvEvent
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import kotlin.math.abs
+
+/** mpv, drawing on the surface under the page. What it reports goes to [send] on the main thread, in order. */
+class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : SurfaceHolder.Callback, MPVLib.EventObserver, MPVLib.LogObserver {
+    private val main = Handler(Looper.getMainLooper())
+    private val mpv = MPVLib.create(context) ?: error("mpv couldn't start")
+    private val observed = mutableSetOf<String>()
+    // mpv answers only between two steps of its own work, so the screen's thread never waits for it
+    private val worker = Executors.newSingleThreadExecutor { Thread(it, "mpv-calls") }
+    @Volatile private var sentTime = -1.0
+    @Volatile private var sentAt = 0L
+    @Volatile private var hidden = true
+    @Volatile var paused = true; private set
+    private var video = "auto"
+
+    init {
+        val certs = File(context.filesDir, "cacert.pem")
+        writeCertificates(certs)
+        mapOf(
+            "config" to "no", "profile" to "fast", "vo" to "null", "gpu-context" to "android", "opengl-es" to "yes",
+            "hwdec" to "mediacodec,mediacodec-copy", "hwdec-codecs" to "h264,hevc,mpeg4,mpeg2video,vp8,vp9,av1",
+            "ao" to "audiotrack,opensles", "audio-set-media-role" to "yes", "volume-max" to "200",
+            "tls-verify" to "yes", "tls-ca-file" to certs.path,
+            "input-default-bindings" to "no", "osc" to "no", "osd-level" to "0", "ytdl" to "no", "load-scripts" to "no",
+            "demuxer-max-bytes" to "${64 * 1024 * 1024}", "demuxer-max-back-bytes" to "${32 * 1024 * 1024}", "cache" to "yes",
+            "idle" to "yes", "force-window" to "no", "keep-open" to "no", "save-position-on-quit" to "no",
+            "sub-fonts-dir" to "/system/fonts", "sub-font" to "Roboto",
+        ).forEach { (k, v) -> mpv.setOptionString(k, v) }
+        mpv.init()
+        mpv.requestLogMessages("info")
+        mpv.addLogObserver(this)
+        mpv.addObserver(this)
+        observe("pause")
+    }
+
+    private fun run(what: () -> Unit) = worker.submit { try { what() } catch (e: Exception) { Log.w("MpvPlayer", e) } }
+
+    fun command(args: Array<String>) { run { mpv.command(args) } }
+    fun set(name: String, value: String) { run { mpv.setPropertyString(name, value) } }
+    fun pause() = set("pause", "yes")
+
+    /** Reports the value now and on every change. mpv tells new observers itself. */
+    fun observe(name: String) { run {
+        if (observed.add(name)) mpv.observeProperty(name, MPVLib.MpvFormat.MPV_FORMAT_STRING)
+        else report(JSONObject().put("type", "prop").put("name", name).put("value", mpv.getPropertyString(name) ?: JSONObject.NULL))
+    } }
+
+    /** A page that just loaded knows nothing about what was playing. */
+    fun reset() { sentTime = -1.0; command(arrayOf("stop")) }
+
+    fun destroy() {
+        run { mpv.removeObserver(this); mpv.removeLogObserver(this); mpv.destroy() }
+        worker.shutdown()
+    }
+
+    override fun surfaceCreated(holder: SurfaceHolder) {
+        val surface = holder.surface
+        run {
+            mpv.attachSurface(surface)
+            mpv.setOptionString("force-window", "yes")
+            mpv.setPropertyString("vo", "gpu")
+            mpv.setPropertyString("vid", video)
+            hidden = false
+        }
+    }
+    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = set("android-surface-size", "${width}x$height")
+    override fun surfaceDestroyed(holder: SurfaceHolder) {
+        val done = run {
+            // without a surface, mpv would start the decoder again in a mode that can hang: only the sound goes on
+            hidden = true
+            video = mpv.getPropertyString("vid")?.takeIf { it != "no" } ?: "auto"
+            mpv.setPropertyString("vid", "no")
+            mpv.setPropertyString("vo", "null")
+            mpv.setOptionString("force-window", "no")
+            mpv.detachSurface()
+        }
+        // Android takes the surface away when this returns
+        try { done.get(2, TimeUnit.SECONDS) } catch (_: TimeoutException) { Log.w("MpvPlayer", "mpv still uses the surface") }
+    }
+
+    private fun report(o: JSONObject) { main.post { send(o) } }
+
+    override fun event(eventId: Int) {
+        val type = when (eventId) {
+            MpvEvent.MPV_EVENT_START_FILE -> "start"
+            MpvEvent.MPV_EVENT_FILE_LOADED -> "loaded"
+            MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> "restart"
+            else -> return
+        }
+        report(JSONObject().put("type", type))
+    }
+    override fun eventEndFile(reason: Int, error: Int) {
+        sentTime = -1.0
+        report(JSONObject().put("type", "end").put("reason", reason).put("error", errorText(error)))
+    }
+    override fun eventProperty(property: String) = report(JSONObject().put("type", "prop").put("name", property).put("value", JSONObject.NULL))
+    override fun eventProperty(property: String, value: String) {
+        if (hidden && property == "vid") return
+        if (property == "time-pos") {
+            // changes with every frame: the page needs it a few times a second, and at once after a seek
+            val time = value.toDoubleOrNull() ?: return
+            val now = System.currentTimeMillis()
+            if (now - sentAt < 200 && abs(time - sentTime) < 1) return
+            sentAt = now; sentTime = time
+        }
+        if (property == "pause") { paused = value == "yes"; sentAt = 0 }
+        report(JSONObject().put("type", "prop").put("name", property).put("value", value))
+    }
+
+    override fun logMessage(prefix: String, level: Int, text: String) {
+        if (level <= MPVLib.MpvLogLevel.MPV_LOG_LEVEL_WARN) Log.w("mpv", "[$prefix] ${text.trim()}")
+    }
+
+    private fun errorText(code: Int) = when (code) {
+        0 -> ""
+        MPVLib.MpvError.MPV_ERROR_LOADING_FAILED -> "The stream couldn't be opened"
+        MPVLib.MpvError.MPV_ERROR_UNKNOWN_FORMAT -> "The file's format isn't supported"
+        MPVLib.MpvError.MPV_ERROR_NOTHING_TO_PLAY -> "The file has no video or sound"
+        else -> "The stream failed (mpv error $code)"
+    }
+
+    /** mpv can't read Android's certificates by itself. */
+    private fun writeCertificates(file: File) {
+        val store = java.security.KeyStore.getInstance("AndroidCAStore").apply { load(null) }
+        val encoder = java.util.Base64.getMimeEncoder(64, "\n".toByteArray())
+        file.writeText(store.aliases().toList().filter { it.startsWith("system:") }.joinToString("") {
+            "-----BEGIN CERTIFICATE-----\n${encoder.encodeToString(store.getCertificate(it).encoded)}\n-----END CERTIFICATE-----\n"
+        })
+    }
+}

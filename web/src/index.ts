@@ -1,0 +1,75 @@
+// Runs before Stremio's page does: the order of upstream's preload/index.ts, with the Android host behind it
+import { setupApp } from "./host/app";
+import { setupCore } from "./host/core";
+import { setupFetch } from "./host/fetch";
+import { setupMpv } from "./host/mpv";
+import { adaptSettings, setupMobile } from "./mobile";
+import { contextBridge, webFrame } from "./shims/electron";
+import { STORAGE_KEYS } from "@enhanced/constants/index";
+import { alertAPI } from "@enhanced/preload/api/alert";
+import { settingsAPI } from "@enhanced/preload/api/settings";
+import { applyThemeAPI } from "@enhanced/preload/api/applyTheme";
+import { pluginLogger } from "@enhanced/preload/api/pluginLogger";
+import { pluginPlayerAPI, setupPluginPlayerApi } from "@enhanced/preload/api/pluginPlayerApi";
+import { downloadsAPI } from "@enhanced/preload/api/downloads";
+import { applyUserTheme, initializeUserSettings, loadEnabledPlugins, reloadServer } from "@enhanced/preload/setup/initialization";
+import { checkSettings } from "@enhanced/preload/ui/settings/settingsInjector";
+import { setupMpvShellBridge } from "@enhanced/preload/ui/mpvShellBridge";
+import { setupMpvPlaybackState } from "@enhanced/preload/ui/mpvPlaybackState";
+import { installProfileStorageSyncBridge } from "@enhanced/preload/ui/profileSyncBridge";
+import { setupTransparencyBridge } from "@enhanced/preload/ui/transparencyBridge";
+import { ensureBridgeVideo, exposePipBridge, setupVideoBridge } from "@enhanced/preload/ui/videoBridge";
+import { setChapterMarkersEnabledState, setupChapterMarkers } from "@enhanced/preload/ui/player/chapterMarkers";
+import { installStremioToastBridge } from "@enhanced/preload/ui/stremioToastBridge";
+import { prefs } from "./host/prefs";
+import { checkClientUpdate } from "./settings/updates";
+
+function start() {
+    setupApp();
+    setupCore();
+    setupMpv();
+    setupFetch();
+    adaptSettings();
+
+    installProfileStorageSyncBridge();
+    setupMpvShellBridge();
+    setupMpvPlaybackState();
+    exposePipBridge();
+    document.addEventListener("DOMContentLoaded", () => setupTransparencyBridge(), { once: true });
+
+    // upstream follows the address through hashchange, which history calls don't fire
+    void webFrame.executeJavaScript(`
+        ["pushState", "replaceState"].forEach((method) => {
+            const original = history[method];
+            history[method] = function (...args) {
+                const result = original.apply(this, args);
+                window.dispatchEvent(new Event("hashchange"));
+                return result;
+            };
+        });
+    `);
+    contextBridge.exposeInMainWorld("StremioEnhancedAPI", {
+        ...alertAPI, ...settingsAPI, ...pluginLogger, ...applyThemeAPI, ...pluginPlayerAPI, ...downloadsAPI,
+    });
+
+    window.addEventListener("load", () => {
+        void installStremioToastBridge();
+        initializeUserSettings();
+        setupMobile();
+        reloadServer();
+        applyUserTheme();
+        setupTransparencyBridge();
+        setupVideoBridge();
+        setupPluginPlayerApi();
+        setChapterMarkersEnabledState(prefs.chapterMarkers);
+        setupChapterMarkers();
+        loadEnabledPlugins();
+        checkSettings();
+        window.addEventListener("hashchange", () => { checkSettings(); ensureBridgeVideo(); });
+        window.addEventListener("popstate", () => ensureBridgeVideo());
+        if (localStorage.getItem(STORAGE_KEYS.CHECK_UPDATES_ON_STARTUP) === "true") void checkClientUpdate();
+    });
+}
+
+// frames inside the page get nothing
+if (window.top === window && (window as any).__enhancedNative) start();

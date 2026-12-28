@@ -1,0 +1,9 @@
+/* two cards side by side are too narrow on a phone */
+@media (max-width: 720px) {
+    #enhanced[data-list-columns] .enhanced-items-list, #enhanced #mods-list { grid-template-columns: minmax(0, 1fr) !important; }
+    .enhanced-columns-toggle-btn, .enhanced-width-toggle-btn { display: none !important; }
+}
+/* only the video shows in the small window */
+html.enhanced-android-pip body > * { visibility: hidden !important; }
+/* mpv draws under the page: upstream's own canvas would cover it */
+#stremio-mpv-canvas { display: none !important; }

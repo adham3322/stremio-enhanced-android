@@ -1,0 +1,39 @@
+name: Bug report
+description: Something crashes, doesn't play, or doesn't behave as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security issue? File it here too, with "Security:" at the start of the title. Never paste stream links or addon addresses: with debrid, they contain your account's key. See [SECURITY.md](../blob/main/SECURITY.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where?
+      options:
+        - Playback
+        - Torrents (streaming server)
+        - A plugin or theme
+        - Settings
+        - Somewhere else
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: App version, Android version, phone or tablet model. If a plugin is involved, its name and version.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Settings, General, Share log. Addresses and keys are taken out of it, but look it over before you attach it.

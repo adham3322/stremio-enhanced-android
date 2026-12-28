@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.22)
+project(server CXX)
+add_library(server SHARED server.cpp)
+add_library(node SHARED IMPORTED)
+set_target_properties(node PROPERTIES IMPORTED_LOCATION ${NODE_DIR}/bin/${ANDROID_ABI}/libnode.so)
+target_include_directories(server PRIVATE ${NODE_DIR}/include/node)
+target_link_options(server PRIVATE -Wl,-z,max-page-size=16384)
+target_link_libraries(server node log)

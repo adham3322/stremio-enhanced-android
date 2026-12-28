@@ -1,0 +1,73 @@
+// What a phone needs on top of upstream's page code
+import { boot, on, tell } from "./native";
+import { onPrefs, prefs } from "./host/prefs";
+import { settingsBuilder } from "@enhanced/preload/ui/settings/settingsBuilder";
+import ExtractMetaData from "@enhanced/utils/ExtractMetaData";
+import { ROOT } from "./shims/fs";
+import { showMessage } from "./host/dialog";
+import css from "./mobile.css";
+
+const LABELS: Record<string, string> = { "Open Plugins Folder": "Add from a file", "Open Themes Folder": "Add from a file" };
+
+export function adaptSettings() {
+    const { addNavGroup, addCategory, addButton, addButtons } = settingsBuilder;
+    settingsBuilder.addNavGroup = (title: string, items: any[]) => addNavGroup(title, items
+        .filter((i) => i.id !== "controller")
+        .map((i) => ({ ...i, label: i.id === "updates" ? "Updates" : i.label, summary: SUMMARIES[i.id] ?? i.summary })));
+    settingsBuilder.addCategory = (...a: any[]) => { if (a[3] !== "controller") addCategory(...a); };
+    settingsBuilder.addButton = (title: string, ...rest: any[]) => addButton(LABELS[title] ?? title, ...rest);
+    settingsBuilder.addButtons = (buttons: any[], ...rest: any[]) => addButtons(buttons.map((b) => ({ ...b, title: LABELS[b.title] ?? b.title })), ...rest);
+}
+const SUMMARIES: Record<string, string> = {
+    player: "Picture-in-picture, orientation, and decoder", general: "Links and bug reports",
+    server: "Play torrents on this device", updates: "Version and updates",
+};
+
+const inPlayer = () => location.hash.startsWith("#/player");
+
+export function setupMobile() {
+    const style = document.createElement("style");
+    style.id = "enhanced-android-style";
+    style.textContent = css;
+    document.head.appendChild(style);
+
+    let was: string | null = null;
+    const route = () => {
+        const now = JSON.stringify([inPlayer(), prefs.landscape, prefs.pip, prefs.background]);
+        if (now === was) return;
+        was = now;
+        tell("player.route", { inPlayer: inPlayer(), landscape: prefs.landscape, pip: prefs.pip, background: prefs.background });
+    };
+    window.addEventListener("hashchange", route);
+    window.addEventListener("popstate", route);
+    onPrefs(route);
+    route();
+
+    // the system's back button: the app asks, as only the page knows what is open
+    on("back", () => {
+        const modals = document.querySelectorAll<HTMLElement>(".enhanced-modal-backdrop");
+        if (modals.length) return void modals[modals.length - 1].dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        const atHome = /^#?\/?(\?.*)?$/.test(location.hash);
+        if (atHome || history.length <= 1) tell("ui.quit"); else history.back();
+    });
+
+    // "Streaming server is not available. Install": here the server is a setting
+    document.addEventListener("click", (e) => {
+        if (!(e.target as HTMLElement).closest?.('a[href*="stremio.com/download"]')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        location.hash = "#/settings/enhanced-streaming-server";
+    }, true);
+
+    // a plugin or theme picked with "Add from a file"
+    on("modAdded", (d: { name: string; error?: string }) => {
+        if (d.error) return void showMessage("Couldn't add the file", d.error, ["OK"]);
+        const file = d.name.split("/").pop()!;
+        const type = file.endsWith(".theme.css") ? "theme" : "plugin";
+        const meta = ExtractMetaData.extractMetadataFromFile(ROOT + d.name);
+        if (!meta) return void showMessage("Added, but it has no description", `${file} has no Stremio Enhanced header, so it can't be listed.`, ["OK"]);
+        settingsBuilder.removeItem(file);
+        settingsBuilder.addItem(type, file, { ...meta });
+    });
+    console.info(`[Android] Stremio Enhanced Android ${boot.app.version}`);
+}

@@ -1,0 +1,19 @@
+[versions]
+agp = "9.5.3"
+webkit = "1.18.0"
+activity = "1.13.1"
+okhttp = "5.5.1"
+libmpv = "1.1.0"
+junit = "4.13.2"
+json = "20261213"
+
+[libraries]
+webkit = { module = "androidx.webkit:webkit", version.ref = "webkit" }
+activity = { module = "androidx.activity:activity", version.ref = "activity" }
+okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
+libmpv = { module = "dev.jdtech.mpv:libmpv", version.ref = "libmpv" }
+junit = { module = "junit:junit", version.ref = "junit" }
+json = { module = "org.json:json", version.ref = "json" }
+
+[plugins]
+android = { id = "com.android.application", version.ref = "agp" }

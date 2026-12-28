@@ -1,0 +1,3 @@
+[submodule "vendor/stremio-enhanced"]
+	path = vendor/stremio-enhanced
+	url = https://github.com/REVENGE977/stremio-enhanced.git

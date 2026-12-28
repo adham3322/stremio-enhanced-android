@@ -1,0 +1,46 @@
+// Torrents on the phone: Stremio's streaming server, run by the app (ServerService.kt)
+import { createButton, createOptionRow, createToggleOption } from "@enhanced/components/ui-controls/uiControls";
+import { call, on } from "../native";
+import { showMessage } from "../host/dialog";
+
+export interface ServerStatus { enabled: boolean; state: "off" | "downloading" | "starting" | "running" | "failed"; error: string; version: string; progress: number }
+export const checkServerJsUpdateAndSetup = async () => {};
+
+export async function reloadServer(): Promise<void> {
+    (window as any).services?.core?.transport?.dispatch({ action: "StreamingServer", args: { action: "Reload" } });
+}
+
+const describe = (s: ServerStatus) => s.state === "running" ? `Running (Stremio's server ${s.version})`
+    : s.state === "downloading" ? `Downloading Stremio's server: ${s.progress}%`
+    : s.state === "starting" ? "Starting" : s.state === "failed" ? `Stopped: ${s.error}` : "Off";
+
+let shown: { status: HTMLElement; set: (on: boolean) => void } | null = null;
+let last = "";
+on("server", (s: ServerStatus) => {
+    if (s.state === "running" && last !== "running") void reloadServer();
+    last = s.state;
+    if (shown?.status.isConnected) { shown.status.textContent = describe(s); shown.set(s.enabled); }
+});
+
+export function buildServerCategoryContent(category: HTMLElement): void {
+    const option = createToggleOption({
+        id: "android-server", label: "Play torrents on this device", checked: false,
+        description: "Runs Stremio's streaming server in the background. It's downloaded from Stremio the first time (about 5 MB). Debrid and direct links play without it.",
+        onChange: async (v: boolean) => {
+            if (v && localStorage.getItem("androidTorrentNotice") !== "1") {
+                const answer = await showMessage("Torrents show your IP address", "Everyone sharing a torrent can see your IP address, and you upload while you watch. Use a VPN if that matters to you.", ["Turn on", "Cancel"], 1);
+                if (answer !== 0) { option.setChecked(false); return; }
+                localStorage.setItem("androidTorrentNotice", "1");
+            }
+            await call("server.enable", v).catch((e) => showMessage("Streaming server", e.message, ["OK"]));
+        },
+    });
+    const status = document.createElement("div");
+    status.id = "android-server-status";
+    category.append(option.row, createOptionRow({ label: "Status", content: status }), createOptionRow({
+        label: "Another computer's server", description: "To use a server on your network instead, turn this one off and add its address in Settings, Streaming.",
+        content: createButton({ label: "Restart server", onClick: () => call("server.restart").catch((e) => showMessage("Streaming server", e.message, ["OK"])) }),
+    }));
+    shown = { status, set: option.setChecked };
+    call<ServerStatus>("server.status").then((s) => { status.textContent = describe(s); option.setChecked(s.enabled); }, () => {});
+}

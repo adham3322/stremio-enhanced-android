@@ -1,0 +1,25 @@
+# build output
+build/
+.gradle/
+.cxx/
+.kotlin/
+/app/src/main/assets/enhanced.js
+/dist/
+
+# tools a contributor may install
+node_modules/
+local.properties
+
+# signing keys never belong here
+*.jks
+*.keystore
+signing.properties
+
+# editors / OS
+.vscode/
+.idea/
+*.iml
+*.swp
+*~
+.DS_Store
+Thumbs.db

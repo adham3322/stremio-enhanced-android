@@ -1,0 +1,26 @@
+import { createSelectOption, createToggleOption } from "@enhanced/components/ui-controls/uiControls";
+import { isChapterMarkersEnabled, setChapterMarkersEnabledState } from "@enhanced/preload/ui/player/chapterMarkers";
+import { prefs, setPref } from "../host/prefs";
+
+export function buildPlayerCategoryContent(category: HTMLElement): void {
+    const toggle = (key: "landscape" | "pip" | "background", label: string, description: string) =>
+        category.appendChild(createToggleOption({ id: `android-${key}`, label, description, checked: prefs[key], onChange: (v: boolean) => setPref(key, v) }).row);
+    toggle("landscape", "Landscape in the player", "Turn the screen to landscape while something plays.");
+    toggle("pip", "Picture-in-picture", "Keep playing in a small window when you leave the app.");
+    toggle("background", "Keep playing in the background", "Keep the sound going when the app is hidden and picture-in-picture is off or closed.");
+    category.appendChild(createToggleOption({
+        id: "chaptermarkersToggle", label: "Chapter markers", description: "Show where chapters start on the seek bar.", checked: isChapterMarkersEnabled(),
+        onChange: (v: boolean) => { setChapterMarkersEnabledState(v); setPref("chapterMarkers", v); },
+    }).row);
+    category.appendChild(createSelectOption({
+        id: "aspectratioSelect", label: "Video aspect ratio", value: prefs.aspectRatio, description: "Fill crops the video to the screen.",
+        options: ["default", "16:9", "16:10", "21:9", "4:3", "fill"].map((value) => ({ value, label: value === "default" ? "Default" : value === "fill" ? "Fill" : value })),
+        onChange: (v: string) => setPref("aspectRatio", v),
+    }).row);
+    category.appendChild(createSelectOption({
+        id: "android-decoder", label: "Video decoder", value: prefs.decoder,
+        description: "Hardware uses less battery. Try software if the picture is broken. Applies to the next video.",
+        options: [{ value: "auto", label: "Hardware" }, { value: "software", label: "Software" }],
+        onChange: (v: string) => setPref("decoder", v as "auto" | "software"),
+    }).row);
+}

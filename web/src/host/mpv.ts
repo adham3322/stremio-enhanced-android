@@ -1,0 +1,169 @@
+// The desktop shell's side of Stremio's player protocol, on top of the app's mpv (MpvPlayer.kt)
+import { ENHANCED_API, IPC_CHANNELS } from "@enhanced/constants/index";
+import { isAllowedMpvReadProperty, validateMpvCommand, validateMpvSetProperty } from "@enhanced/utils/mpvSecurity";
+import { boot, on, tell } from "../native";
+import { ipcMain, sendToPage } from "../shims/electron";
+import { onPrefs, prefs, setPref } from "./prefs";
+import { Loads, parseValue } from "./values";
+
+const MPV = ENHANCED_API.MPV;
+const loads = new Loads();
+const observed = new Set<string>();   // what the page asked for
+const cache = new Map<string, unknown>();
+const ALWAYS = ["pause", "time-pos", "duration", "chapter-list", "path", "video-params", "track-list"];
+
+const raw = (payload: object) => sendToPage(MPV.SHELL_IPC_TO_RENDERER, JSON.stringify(payload));
+export const emit = (name: string, data: unknown) => raw({ id: 1, type: 1, object: "transport", args: [name, data] });
+
+let playing = false;   // a file is loaded or loading
+let pipOn = false, visible = true, fullscreen = false;
+
+function setPlaying(on: boolean) {
+    playing = on;
+    tell("player.active", on);
+}
+
+function command(name: unknown, args: unknown[]) {
+    const v = validateMpvCommand(name, args, "", { loadfileHasIndexArg: true });
+    if (!v.ok) return console.warn(`[Android] mpv command refused: ${v.reason}`);
+    if (v.name === "loadfile" || v.name === "stop") {
+        const loadId = loads.begin(v.name === "loadfile");
+        cache.delete("chapter-list");
+        sendToPage(MPV.CHAPTERS_UPDATED, []);
+        setPlaying(v.name === "loadfile");
+        emit("mpv-event-video-ready", { loadId, ready: false });
+    }
+    tell("mpv.command", [v.name, ...v.args]);
+}
+
+function setProperty(name: unknown, value: unknown) {
+    const v = validateMpvSetProperty(name, value, "");
+    if (!v.ok) return console.warn(`[Android] mpv property refused: ${v.reason}`);
+    let out = v.value;
+    // Stremio picks desktop decoders: Android has its own
+    if (v.name === "hwdec") out = value === "no" || prefs.decoder === "software" ? "no" : "mediacodec,mediacodec-copy";
+    if (typeof out === "boolean") out = out ? "yes" : "no";
+    tell("mpv.set", v.name, String(out));
+}
+
+function observe(name: unknown) {
+    if (!isAllowedMpvReadProperty(name)) return console.warn(`[Android] mpv property refused: ${name}`);
+    // Stremio's player starts by observing path: a second time means a new player, which needs every value again
+    if (name === "path" && observed.has("path")) {
+        observed.clear();
+        emit("mpv-observers-reset", null);
+    }
+    observed.add(name as string);
+    tell("mpv.observe", name);
+}
+
+function onShellMessage(text: string) {
+    let msg: any;
+    try { msg = JSON.parse(text); } catch { return; }
+    if (msg?.type === 3) {
+        raw({ id: msg.id ?? 0, type: 3, object: "transport", data: { transport: {
+            properties: [[], ["", "shellVersion", "", "5.0.27"], ["", "nativeAssSubtitles", "", "true"], ["", "streamingServerUrl", "", boot.app.server]],
+            signals: [], methods: [["onEvent", ""]],
+        } } });
+        return;
+    }
+    if (msg?.type !== 6 || !Array.isArray(msg.args)) return;
+    const [method, data] = msg.args;
+    if (method === "mpv-command" && Array.isArray(data)) command(data[0], data.slice(1));
+    else if (method === "mpv-set-prop" && Array.isArray(data)) setProperty(data[0], data[1]);
+    else if (method === "mpv-observe-prop") observe(data);
+    else if (method === "app-ready") {
+        sendVisibility();
+        appReady = true;
+        if (pendingLink) emit("open-media", pendingLink);
+        pendingLink = null;
+    } else if (method === "win-set-visibility" && typeof data?.fullscreen === "boolean") {
+        fullscreen = data.fullscreen;
+        tell("player.fullscreen", fullscreen);
+        sendVisibility();
+    } else if (method === "media.metadata") tell("media.metadata", data ?? {});
+    else if (method === "open-external" || method === "play-external") tell("ui.open", data);
+    else if (method === "quit") tell("ui.quit");
+}
+const sendVisibility = () => emit("win-visibility-changed", { visible: true, visibility: 1, isFullscreen: fullscreen });
+
+let appReady = false;
+let pendingLink: string | null = null;
+
+function aspect() {
+    const a = prefs.aspectRatio;
+    tell("mpv.set", "video-aspect-override", a === "default" || a === "fill" ? "no" : a);
+    tell("mpv.set", "panscan", a === "fill" ? "1" : "0");
+}
+
+const chapters = () => ((cache.get("chapter-list") as any[]) ?? []).map((c, i) => ({ title: c.title || `Chapter ${i + 1}`, time: Number(c.time) || 0 }));
+const END_REASONS: Record<number, string> = { 0: "eof", 2: "stop", 3: "quit", 4: "error", 5: "redirect" };
+
+function onMpv(e: { type: string; name: string; value: string | null; reason: number; error: string }) {
+    if (e.type === "prop") {
+        const data = parseValue(e.name, e.value);
+        // mpv clears these as a file ends, before saying so: Stremio would read 0 and ignore the end
+        if (data === null && (e.name === "time-pos" || e.name === "chapter-list" || e.name === "track-list")) return;
+        cache.set(e.name, data);
+        if (e.name === "chapter-list") sendToPage(MPV.CHAPTERS_UPDATED, chapters());
+        if (observed.has(e.name)) emit("mpv-prop-change", { name: e.name, data });
+    } else if (e.type === "start") loads.startFile();
+    else if (e.type === "loaded") { loads.fileLoaded(); aspect(); }
+    else if (e.type === "restart") {
+        const loadId = loads.ready();
+        if (loadId !== null) emit("mpv-event-video-ready", { loadId, ready: true });
+    } else if (e.type === "end") {
+        const reason = END_REASONS[e.reason] ?? "other";
+        if (reason === "redirect") return loads.redirected();
+        if (loads.waiting) return;
+        setPlaying(false);
+        emit("mpv-event-ended", { reason, error: reason === "error" ? { message: e.error || "Stream failed to load", critical: true } : null });
+    }
+}
+
+const num = (name: string) => { const v = Number(cache.get(name)); return Number.isFinite(v) ? v : null; };
+
+export function setupMpv() {
+    tell("mpv.reset");
+    for (const name of ALWAYS) tell("mpv.observe", name);
+    on("mpv", onMpv);
+    on("link", (url: string) => { if (appReady) emit("open-media", url); else pendingLink = url; });
+    // headset buttons and other apps taking the sound
+    on("media", (d: { paused: boolean }) => { if (playing) setProperty("pause", d.paused); });
+    on("visible", (d: { visible: boolean }) => {
+        visible = d.visible;
+        emit("win-state-changed", { state: visible ? 8 : 9 });
+    });
+    on("pip", (d: { on: boolean }) => {
+        pipOn = d.on;
+        document.documentElement.classList.toggle("enhanced-android-pip", pipOn);
+        sendToPage(IPC_CHANNELS.PIP_STATE_CHANGED, pipOn);
+    });
+    onPrefs(aspect);
+
+    ipcMain.on(MPV.IS_AVAILABLE, (e) => { e.returnValue = true; });
+    ipcMain.on(MPV.SHELL_IPC_TO_MAIN, (_e, text) => onShellMessage(text));
+    ipcMain.on(MPV.COMMAND, (_e, name, ...args) => command(name, args));
+    ipcMain.on(MPV.SET_PROPERTY, (_e, name, value) => setProperty(name, value));
+    ipcMain.on(MPV.GET_PROPERTY, (e, name) => { e.returnValue = cache.get(name) ?? null; });
+    ipcMain.on(MPV.STOP, () => command("stop", []));
+    ipcMain.on(IPC_CHANNELS.PIP_SET, (_e, on) => { if (on !== pipOn) tell("player.pip", on); });
+
+    ipcMain.handle(MPV.BACKEND_INFO, () => ({ available: true, backend: "android" }));
+    ipcMain.handle(MPV.GET_CHAPTERS, chapters);
+    ipcMain.handle(MPV.GET_PLAYER_PREFS, () => ({
+        thumbnailPreview: false, chapterMarkers: prefs.chapterMarkers, shaderPreset: "none", shaderPresets: [], frameInterpolation: false,
+        aspectRatio: prefs.aspectRatio, audioMode: "auto", subScale: null, subSizeStep: 5, subFont: null, subFontOverrideAss: false, mpvConfigLocation: "",
+    }));
+    ipcMain.handle(MPV.SET_CHAPTER_MARKERS, (_e, on) => setPref("chapterMarkers", !!on));
+    ipcMain.handle(MPV.SET_ASPECT_RATIO, (_e, v) => setPref("aspectRatio", String(v)));
+    ipcMain.handle(MPV.GET_PLAYBACK_STATS, () => ({
+        path: cache.get("path") ?? null, timePos: num("time-pos"), duration: num("duration"),
+        width: (cache.get("video-params") as any)?.w ?? null, height: (cache.get("video-params") as any)?.h ?? null,
+    }));
+    // not in the Android player: the plugin API answers instead of failing
+    ipcMain.handle(MPV.SET_SHADER_PRESET, () => false);
+    ipcMain.handle(MPV.SET_AUDIO_MODE, () => null);
+    ipcMain.handle(MPV.SET_SUB_FONT, () => null);
+    ipcMain.on(MPV.REQUEST_THUMBNAIL, (_e, time) => sendToPage(MPV.THUMBNAIL_READY, { time, dataUrl: "", width: 0, height: 0 }));
+}
