@@ -31,7 +31,10 @@ import android.os.Handler
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Rational
+import android.view.InputDevice
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
@@ -232,10 +235,31 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
     // on a text field the web view keeps a remote's OK to itself; Enter gets through
     @SuppressLint("RestrictedApi")   // lint mistakes Android's own method for a library's
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
-        if (e.keyCode != KeyEvent.KEYCODE_DPAD_CENTER) return super.dispatchKeyEvent(e)
-        return super.dispatchKeyEvent(KeyEvent(e.downTime, e.eventTime, e.action, KeyEvent.KEYCODE_ENTER,
-            e.repeatCount, e.metaState, e.deviceId, e.scanCode, e.flags, e.source))
+        val key = when (e.keyCode) {
+            KeyEvent.KEYCODE_DPAD_CENTER -> KeyEvent.KEYCODE_ENTER
+            else -> if (tv && KeyEvent.isGamepadButton(e.keyCode)) padKey(e) ?: return true else e.keyCode
+        }
+        val fromPad = tv && (e.isFromSource(InputDevice.SOURCE_GAMEPAD) || e.isFromSource(InputDevice.SOURCE_JOYSTICK))
+        if (key == e.keyCode && !fromPad) return super.dispatchKeyEvent(e)
+        return super.dispatchKeyEvent(KeyEvent(e.downTime, e.eventTime, e.action, key,
+            e.repeatCount, e.metaState, if (fromPad) KeyCharacterMap.VIRTUAL_KEYBOARD else e.deviceId, e.scanCode, e.flags, if (fromPad) InputDevice.SOURCE_DPAD else e.source))
     }
+    // a controller on a TV works as a remote. The web view knows it by its device and would keep its buttons for itself
+    private fun padKey(e: KeyEvent): Int? {
+        val pressed = e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0
+        when (e.keyCode) {
+            KeyEvent.KEYCODE_BUTTON_A -> return KeyEvent.KEYCODE_ENTER
+            KeyEvent.KEYCODE_BUTTON_L1 -> return KeyEvent.KEYCODE_MEDIA_REWIND
+            KeyEvent.KEYCODE_BUTTON_R1 -> return KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
+            KeyEvent.KEYCODE_BUTTON_B -> if (pressed) onBackPressedDispatcher.onBackPressed()
+            KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_START -> if (pressed && active) setPaused(!player.paused)
+        }
+        return null
+    }
+    // Android makes arrows of the stick and the cross when nobody else takes them
+    override fun dispatchGenericMotionEvent(e: MotionEvent) =
+        if (tv && e.isFromSource(InputDevice.SOURCE_JOYSTICK)) false else super.dispatchGenericMotionEvent(e)
+    private val tv by lazy { WebBridge.isTv(this) }
 
     // a plugin may only read the clipboard, or bring up the share menu, right after you touch the screen
     override fun onUserInteraction() { super.onUserInteraction(); touchedAt = SystemClock.elapsedRealtime() }

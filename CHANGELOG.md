@@ -13,6 +13,7 @@ Added:
 - On phones, the list of episodes has room for four or five instead of one, and opens at the one you're watching. The list of subtitles has more room too.
 - Stremio's page still updates by itself, but if an update breaks something you can go back: Settings, Updates, **Stremio's version**. If the version you pick doesn't start, the app returns to the newest.
 - **Play in external player** works. Before, nothing happened.
+- Android TV: a game controller works like the remote. See [Controllers](docs/controllers.md).
 
 Changed:
 

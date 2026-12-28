@@ -19,6 +19,8 @@
 /* a TV is always full screen */
 html.enhanced-device-tv :is([class*="player-button-"],
     [class*="horizontal-nav-bar-container-"] [class*="buttons-container-"] > [class*="button-container-"]:not([class*="menu-button"], #stremiosync-dock)) { display: none !important; }
+/* the app itself makes a remote of a controller there */
+html.enhanced-device-tv [data-row="gamepad"] { display: none !important; }
 /* the player always fills a phone's screen */
 html.enhanced-device-phone [class*="player-actions-"] [class*="player-button-"] { display: none !important; }
 /* data-enhanced: player.ts names Stremio's buttons */

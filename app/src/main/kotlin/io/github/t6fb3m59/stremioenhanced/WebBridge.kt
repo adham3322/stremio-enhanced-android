@@ -1,5 +1,6 @@
 package io.github.t6fb3m59.stremioenhanced
 
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
@@ -43,7 +44,7 @@ class WebBridge(private val web: WebView, private val files: AppFiles, private v
     }
 
     private fun device() = when {
-        web.context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) -> "tv"
+        isTv(web.context) -> "tv"
         web.resources.configuration.smallestScreenWidthDp >= TABLET -> "tablet"
         else -> "phone"
     }
@@ -73,6 +74,7 @@ class WebBridge(private val web: WebView, private val files: AppFiles, private v
     companion object {
         private const val TAG = "WebBridge"
         private val KEPT = setOf("server")
+        fun isTv(context: Context) = context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
         const val TABLET = 600   // dp, as Android itself draws the line
         val ORIGINS = setOf("https://web.stremio.com")
         val supported get() = listOf(WebViewFeature.WEB_MESSAGE_LISTENER, WebViewFeature.DOCUMENT_START_SCRIPT)

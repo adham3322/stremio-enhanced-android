@@ -33,7 +33,7 @@ Use the platform for what the app does differently: there are no files to open i
 
 ## On a TV
 
-A TV has a remote: four arrows, OK and Back. Its page is about 960 by 540 pixels, seen from the sofa.
+A TV has a remote: four arrows, OK and Back. A game controller sends the same keys, so there's nothing extra to do for it. Its page is about 960 by 540 pixels, seen from the sofa.
 
 - The arrows arrive as arrow keys and OK as Enter. The app moves the focus between Stremio's own buttons and whatever else can have the focus, so give your buttons a `tabindex` of 0 and a `:focus` style that's easy to see.
 - A panel in a shadow root moves its own focus. Handle the arrow keys there, put the focus on something when it opens, and give it back when it closes.
