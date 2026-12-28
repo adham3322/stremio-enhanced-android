@@ -10,6 +10,7 @@ Changed:
 
 Fixed:
 
+- Many films were drawn slightly too flat, by about 1%, with a few extra rows at the bottom. The size and the edges are right now, and that replaces the earlier fix for the green line under AV1 videos.
 - A page opened by a plugin could close the whole app if it crashed.
 
 ## 0.1.0-beta.2 (2026-12-28)

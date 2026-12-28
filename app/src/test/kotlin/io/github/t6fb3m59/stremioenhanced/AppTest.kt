@@ -55,6 +55,18 @@ class AppTest {
         assertEquals(true, MpvRules.set("hwdec", "mediacodec,mediacodec-copy"))
     }
 
+    @Test fun paddingIsCutOff() {
+        assertNull(Trim.of(Size(1920, 1080), Size(1920, 1080)))
+        assertNull(Trim.of(Size(0, 0), Size(1920, 1088)))
+        val rows = Trim.of(Size(1920, 1080), Size(1920, 1088))!!
+        assertEquals("1920x1071+0+0", rows.crop)
+        assertEquals(1080 / 1088.0, rows.stretch, 1e-9)
+        assertEquals("1897x1071+0+0", Trim.of(Size(1920, 1080), Size(1942, 1088))!!.crop)
+        assertEquals(16 / 9.0, Trim.aspect("16:9")!!, 1e-9)
+        assertEquals(1.85, Trim.aspect("1.85")!!, 1e-9)
+        assertNull(Trim.aspect("no"))
+    }
+
     /** Stremio Enhanced's own list, so an update there can't leave this one behind. */
     @Test fun mpvRulesMatchStremioEnhanced() {
         val source = File("../vendor/stremio-enhanced/src/utils/mpvSecurity.ts").readText()

@@ -1,8 +1,6 @@
 package io.github.t6fb3m59.stremioenhanced
 
 import android.content.Context
-import android.media.MediaCodecList
-import android.media.MediaFormat
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -29,6 +27,9 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
     @Volatile private var hdr: String? = null   // see keepHdr
     @Volatile var paused = true; private set
     private var video = "auto"
+    // for trimPadding, on the worker only
+    private var aspect = "no"
+    private val buffers = mutableMapOf<String, Size>()
 
     init {
         val certs = File(context.filesDir, "cacert.pem")
@@ -41,20 +42,25 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
             "input-default-bindings" to "no", "osc" to "no", "osd-level" to "0", "ytdl" to "no", "load-scripts" to "no",
             "demuxer-max-bytes" to "${64 * 1024 * 1024}", "demuxer-max-back-bytes" to "${32 * 1024 * 1024}", "cache" to "yes",
             "idle" to "yes", "force-window" to "no", "keep-open" to "no", "save-position-on-quit" to "no",
+            "msg-level" to "all=info,vo/gpu/aimagereader=v",   // the decoder's real size is in there
             "sub-fonts-dir" to "/system/fonts", "sub-font" to "Roboto",
         ).forEach { (k, v) -> mpv.setOptionString(k, v) }
         mpv.init()
-        mpv.requestLogMessages("info")
+        mpv.requestLogMessages("terminal-default")   // as msg-level says
         mpv.addLogObserver(this)
         mpv.addObserver(this)
         observe("pause")
+        observe("hwdec-current")
         mpv.observeProperty(GAMMA, MPVLib.MpvFormat.MPV_FORMAT_STRING)
     }
 
     private fun run(what: () -> Unit) = worker.submit { try { what() } catch (e: Exception) { Log.w("MpvPlayer", e) } }
 
     fun command(args: Array<String>) { run { mpv.command(args) } }
-    fun set(name: String, value: String) { run { mpv.setPropertyString(name, value) } }
+    fun set(name: String, value: String) {
+        if (name == "video-aspect-override") { run { aspect = value }; trimPadding() }
+        else run { mpv.setPropertyString(name, value) }
+    }
     fun pause() = set("pause", "yes")
 
     /** Reports the value now and on every change. mpv tells new observers itself. */
@@ -96,21 +102,27 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         try { done.get(2, TimeUnit.SECONDS) } catch (_: TimeoutException) { Log.w("MpvPlayer", "mpv still uses the surface") }
     }
 
-    /** Files Android's decoders have trouble with. */
-    private fun decoderFixes() { run {
-        if (mpv.getPropertyString("hwdec") == "no") return@run
-        fun track(name: String) = mpv.getPropertyString("current-tracks/video/$name")
-        // Dolby Vision from UHD discs has two layers. mpv keeps frames back to pair them, and a decoder tied to the surface runs out
-        if (track("dolby-vision-profile") == "7") mpv.setPropertyString("file-local-options/hwdec", "mediacodec-copy")
-        // the Pixel's AV1 decoder leaves the last few rows green, unless the height is a multiple of 16
-        val height = track("demux-h")?.toIntOrNull() ?: 0
-        if (track("codec") == "av1" && height % 16 != 0 && googleAv1)
-            mpv.setPropertyString("file-local-options/video-crop", "${track("demux-w")}x${height - GREEN_ROWS}+0+0")
+    /** Dolby Vision from UHD discs has two layers. mpv keeps frames back to pair them, and a decoder tied to the surface runs out. */
+    private fun twoLayers() { run {
+        if (mpv.getPropertyString("hwdec") != "no" && mpv.getPropertyString("current-tracks/video/dolby-vision-profile") == "7")
+            mpv.setPropertyString("file-local-options/hwdec", "mediacodec-copy")
     } }
-    private val googleAv1 by lazy {
-        val av1 = MediaFormat.createVideoFormat("video/av01", 1920, 1080)
-        MediaCodecList(MediaCodecList.REGULAR_CODECS).findDecoderForFormat(av1)?.startsWith("c2.google.av1") == true
-    }
+
+    /**
+     * Decoders work in blocks, so 1080 rows come as 1088. mpv draws the extra ones too, sometimes green, and squeezes the film
+     * to make room (mpv issue 19008). This cuts them off and stretches the film back. [buffer] is the size mpv just found.
+     */
+    private fun trimPadding(buffer: Size? = null) { run {
+        fun number(name: String) = mpv.getPropertyString("video-dec-params/$name")?.toDoubleOrNull()
+        val film = Size(number("w")?.toInt() ?: 0, number("h")?.toInt() ?: 0)
+        val key = "${mpv.getPropertyString("current-tracks/video/codec")} $film"
+        if (buffer != null) buffers[key] = buffer
+        val real = buffers[key]?.takeIf { mpv.getPropertyString("hwdec-current") == "mediacodec" }
+        val trim = real?.let { Trim.of(film, it) }
+        mpv.setPropertyString("file-local-options/video-crop", trim?.crop ?: "")
+        val shape = Trim.aspect(aspect) ?: number("aspect")
+        mpv.setPropertyString("video-aspect-override", if (trim == null || shape == null) aspect else "${shape * trim.stretch}")
+    } }
 
     /** The Pixel's AV1 decoder takes turns saying HDR and SDR as a film starts, and may end on SDR, which looks pale. HDR it is, then. */
     private fun keepHdr(gamma: String) {
@@ -131,8 +143,8 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
     override fun event(eventId: Int) {
         val type = when (eventId) {
             MpvEvent.MPV_EVENT_START_FILE -> { hdr = null; "start" }
-            MpvEvent.MPV_EVENT_FILE_LOADED -> { decoderFixes(); "loaded" }
-            MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> "restart"
+            MpvEvent.MPV_EVENT_FILE_LOADED -> { twoLayers(); "loaded" }
+            MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> { trimPadding(); "restart" }
             else -> return
         }
         report(JSONObject().put("type", type))
@@ -145,6 +157,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
     override fun eventProperty(property: String, value: String) {
         if (property == GAMMA) return keepHdr(value)
         if (hidden && property == "vid") return
+        if (property == "hwdec-current") trimPadding()
         if (property == "time-pos") {
             // changes with every frame: the page needs it a few times a second, and at once after a seek
             val time = value.toDoubleOrNull() ?: return
@@ -157,6 +170,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
     }
 
     override fun logMessage(prefix: String, level: Int, text: String) {
+        BUFFER_SIZE.find(text)?.let { trimPadding(Size(it.groupValues[1].toInt(), it.groupValues[2].toInt())) }
         if (level <= MPVLib.MpvLogLevel.MPV_LOG_LEVEL_WARN) Log.w("mpv", "[$prefix] ${text.trim()}")
     }
 
@@ -179,6 +193,6 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
 
     private companion object {
         const val GAMMA = "video-dec-params/gamma"
-        const val GREEN_ROWS = 10
+        val BUFFER_SIZE = Regex("""Texture dimensions changed to (\d+)x(\d+)""")
     }
 }
