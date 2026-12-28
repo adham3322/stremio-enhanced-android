@@ -27,6 +27,14 @@ html.enhanced-no-cast [class*="control-bar-button-"]:has(path[d^="M91.54 104c-26
 html.enhanced-android :is([data-row="quit"], [data-row="esc"], [data-row="discord"], [data-row="seekShift"]) { display: none !important; }
 html.enhanced-android [class*="group-"]:has([data-row="quit"], [data-row="discord"]):not(:has([data-row]:not([data-row="quit"], [data-row="esc"], [data-row="discord"]))) { display: none !important; }
 
+/* see-through with a blur, which can't reach a film drawn under the page */
+[class*="player-container"] > [class*="side-drawer-layer"] { background-color: var(--modal-background-color) !important; }
+
+/* the list button in the corner (touch.ts) stands in for the arrow on the edge and Stremio's own episodes button */
+html:is(.enhanced-device-phone, .enhanced-device-tablet) :is([class*="side-drawer-button-layer"],
+    [class*="control-bar-button-"]:has(path[d^="M498.9 158.06"])) { display: none !important; }
+#enhanced-episodes[hidden] { display: none; }
+
 /* the play button in the middle (touch.ts), and how far two taps skipped */
 #enhanced-play {
     position: absolute; z-index: 0; top: 50%; left: 50%; width: 4.5rem; height: 4.5rem; margin: -2.25rem 0 0 -2.25rem; padding: 1.1rem;

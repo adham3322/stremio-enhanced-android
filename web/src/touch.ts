@@ -109,8 +109,31 @@ function setupGestures() {
     }, true);
 }
 
+const LIST = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    + '<rect x="3" y="4.5" width="5" height="5" rx="1"/><rect x="3" y="14.5" width="5" height="5" rx="1"/><path d="M12.5 5.5H21M12.5 8.5H21M12.5 15.5H21M12.5 18.5H21"/></svg>';
+
+/** The episodes open from the corner of the bar, as in Stremio's own Android app, and not from an arrow on the edge. */
+function makeListButton() {
+    const arrow = () => playerBox()?.querySelector<HTMLElement>('[class*="side-drawer-button-layer"]');
+    const button = document.createElement("div");
+    button.id = "enhanced-episodes";
+    button.setAttribute("role", "button");
+    button.setAttribute("aria-label", "Episodes");
+    button.innerHTML = LIST;
+    button.addEventListener("click", (e) => { e.stopPropagation(); arrow()?.click(); });
+    return (own: HTMLElement) => {
+        const bar = own.parentElement!;
+        button.hidden = !arrow();
+        if (bar.lastElementChild === button) return;
+        button.className = own.className.replace(/\bdisabled\b/, "");
+        button.firstElementChild!.setAttribute("class", own.querySelector("svg")?.getAttribute("class") ?? "");
+        bar.append(button);
+    };
+}
+
 /** A big play button in the middle, shown with the controls. It presses Stremio's own. */
-function setupPlayButton() {
+function setupButtons() {
+    const placeList = makeListButton();
     const button = document.createElement("div");
     button.id = "enhanced-play";
     button.setAttribute("role", "button");
@@ -122,6 +145,7 @@ function setupPlayButton() {
             || [...box!.querySelectorAll('[class*="buffering-layer"], [class*="error-layer"], [class*="next-video-popup"]')].some(hasSize);
         button.classList.toggle("away", busy);
         if (!icon || !own) return;
+        placeList(own);
         if (button.title !== own.title) button.title = own.title;
         if (button.innerHTML !== icon.outerHTML) button.innerHTML = icon.outerHTML;
     };
@@ -142,5 +166,5 @@ function setupPlayButton() {
 
 export function setupTouch() {
     setupGestures();
-    setupPlayButton();
+    setupButtons();
 }
