@@ -51,14 +51,26 @@ function setProperty(name: unknown, value: unknown) {
     // Stremio picks desktop decoders: Android has its own
     if (v.name === "hwdec") out = value === "no" || prefs.decoder === "software" ? "no" : "mediacodec,mediacodec-copy";
     if (typeof out === "boolean") out = out ? "yes" : "no";
-    if (v.name === "mute") muted = out === "yes";
+    // Stremio doesn't ask to hear about mute, but its button and plugins need to know
+    if (v.name === "mute" && muted !== (out === "yes")) {
+        muted = !muted;
+        emit("mpv-prop-change", { name: "mute", data: muted });
+    }
     // a skip while the connection is down counts for the next try
     if (v.name === "time-pos" && retry) return void (resume.position = Number(value) || 0);
     tell("mpv.set", v.name, String(out));
 }
 
-// one of Stremio's own shortcuts, so its buttons show what happened
-const press = (key: string) => { for (const type of ["keydown", "keyup"]) document.dispatchEvent(new KeyboardEvent(type, { key, code: `Key${key.toUpperCase()}`, bubbles: true })); };
+// headphones came out: until then, a film that starts again by itself goes silent
+let quietUntil = 0;
+function goQuiet(again: boolean) {
+    if (!playing || performance.now() >= quietUntil || cache.get("pause") !== false) return;
+    // a film that was just starting misses the first pause
+    if (again) emit("media.status", { paused: true });
+    else if (!muted) setProperty("mute", true);
+}
+// someone pressing play is fine
+for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, (e) => { if (e.isTrusted) quietUntil = 0; }, true);
 
 function observe(name: unknown) {
     if (!isAllowedMpvReadProperty(name)) return console.warn(`[Android] mpv property refused: ${name}`);
@@ -171,7 +183,8 @@ export function setupMpv() {
         if (!playing) return;
         emit("media.status", { paused: d.paused });
         // a plugin may refuse the pause, as in a room that follows its host: silent then, rather than out loud
-        if (d.unplugged) setTimeout(() => { if (playing && !muted && cache.get("pause") === false) press("m"); }, 700);
+        quietUntil = d.unplugged ? performance.now() + 2500 : 0;
+        if (d.unplugged) for (const ms of [500, 1000, 1600, 2300]) setTimeout(goQuiet, ms, ms === 500);
     });
     on("visible", (d: { visible: boolean }) => {
         visible = d.visible;
