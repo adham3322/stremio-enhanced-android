@@ -1,5 +1,6 @@
 package io.github.t6fb3m59.stremioenhanced
 
+import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -40,10 +41,18 @@ class WebBridge(private val web: WebView, private val files: AppFiles, private v
         refresh()
     }
 
+    // 600 dp is where Android itself starts to call it a tablet
+    private fun device() = when {
+        web.context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) -> "tv"
+        web.resources.configuration.smallestScreenWidthDp >= 600 -> "tablet"
+        else -> "phone"
+    }
+
     /** The page gets its files with its code, before anything runs: after a change, the next load needs the new ones. */
     fun refresh() {
         val boot = JSONObject().put("files", JSONObject(files.readAll()))
-            .put("app", JSONObject().put("version", BuildConfig.VERSION_NAME).put("server", ServerControl.ADDRESS).put("tests", BuildConfig.PAGE_DEBUGGING))
+            .put("app", JSONObject().put("version", BuildConfig.VERSION_NAME).put("server", ServerControl.ADDRESS).put("tests", BuildConfig.PAGE_DEBUGGING)
+                .put("device", device()))
         script?.remove()
         script = WebViewCompat.addDocumentStartJavaScript(web, "window.__enhancedBoot=$boot;\n$code", ORIGINS)
     }

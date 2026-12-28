@@ -13,9 +13,15 @@
     .enhanced-option-content:has(input) > *, .enhanced-option-input-group { flex: 1 1 auto; min-width: 0; }
     .enhanced-modal-dialog .enhanced-modal-body { padding: 16px; }
 }
+/* a TV is always full screen */
+html.enhanced-device-tv :is([class*="player-button-"], [class*="horizontal-nav-bar-container-"] [class*="buttons-container-"] > [class*="button-container-"]:not([class*="menu-button"], #stremiosync-dock)) { display: none !important; }
 /* only the video shows in the small window */
 html.enhanced-android-pip body > * { visibility: hidden !important; }
 /* mpv draws under the page: upstream's own canvas would cover it */
 #stremio-mpv-canvas { display: none !important; }
 /* no warning about a server that's off on purpose */
 html.enhanced-server-away [class*="warning-container"]:has([class*="warning-statement"]) { display: none !important; }
+
+/* Stremio focuses "Watch now" on the next episode's card, which leaves dark text on a dark card */
+[class*="next-video-popup"] [class*="play-button-"]:focus { background-color: var(--accent-background-color) !important; }
+[class*="next-video-popup"] [class*="name-"] [class*="label-"] { color: inherit !important; }

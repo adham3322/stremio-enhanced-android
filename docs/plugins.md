@@ -9,7 +9,15 @@ Plugins and themes made for the desktop run here unchanged. This page is for aut
 | Plugin | `window.StremioEnhancedAPI?.platform === "android"` |
 | Theme, or a plugin's CSS | the class `enhanced-android` on `<html>` |
 
-Both are there before any plugin starts, and neither exists on desktop. Keep the `window.` in front: the plain `StremioEnhancedAPI` a plugin gets is Stremio Enhanced's own copy, which only has the parts it knows.
+A second signal says what kind of device it is:
+
+| Device | Plugin | Class on `<html>` |
+|---|---|---|
+| Phone | `window.StremioEnhancedAPI?.device === "phone"` | `enhanced-device-phone` |
+| Tablet | `window.StremioEnhancedAPI?.device === "tablet"` | `enhanced-device-tablet` |
+| TV | `window.StremioEnhancedAPI?.device === "tv"` | `enhanced-device-tv` |
+
+They're there before any plugin starts, and none of them exists on desktop. Keep the `window.` in front: the plain `StremioEnhancedAPI` a plugin gets is Stremio Enhanced's own copy, which only has the parts it knows.
 
 ## What to ask instead, most of the time
 
@@ -21,6 +29,15 @@ A tablet is Android with a lot of room, and a desktop window can be narrow. So f
 - Text fields with less than 16 pixels of text are hard to read and to hit.
 
 Use the platform for what the app does differently: there are no files to open in a file manager, no window to resize, and no keyboard shortcuts.
+
+## On a TV
+
+A TV has a remote: four arrows, OK and Back. Its page is about 960 by 540 pixels, seen from the sofa.
+
+- The arrows arrive as arrow keys and OK as Enter. The app moves the focus between Stremio's own buttons and whatever else can have the focus, so give your buttons a `tabindex` of 0 and a `:focus` style that's easy to see.
+- A panel in a shadow root moves its own focus. Handle the arrow keys there, put the focus on something when it opens, and give it back when it closes.
+- A text field opens the keyboard on OK, not when the focus reaches it. Typing is slow, so ask for little.
+- Nobody copies, pastes or shares on a TV.
 
 ## Copying, pasting and sharing
 

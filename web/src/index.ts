@@ -7,6 +7,7 @@ import { setupMpv } from "./host/mpv";
 import { setupLogo } from "./logo";
 import { adaptSettings, setupMobile } from "./mobile";
 import { setupSearch } from "./search";
+import { setupTv, setupTvKeys } from "./tv";
 import { contextBridge, webFrame } from "./shims/electron";
 import { STORAGE_KEYS } from "@enhanced/constants/index";
 import { alertAPI } from "@enhanced/preload/api/alert";
@@ -24,7 +25,7 @@ import { setupTransparencyBridge } from "@enhanced/preload/ui/transparencyBridge
 import { ensureBridgeVideo, exposePipBridge, setupVideoBridge } from "@enhanced/preload/ui/videoBridge";
 import { setChapterMarkersEnabledState, setupChapterMarkers } from "@enhanced/preload/ui/player/chapterMarkers";
 import { installStremioToastBridge } from "@enhanced/preload/ui/stremioToastBridge";
-import { connected } from "./native";
+import { boot, connected } from "./native";
 import { prefs } from "./host/prefs";
 import { checkClientUpdate } from "./settings/updates";
 
@@ -40,7 +41,8 @@ function start() {
     setupMpvShellBridge();
     setupMpvPlaybackState();
     exposePipBridge();
-    document.addEventListener("DOMContentLoaded", () => { document.documentElement.classList.add("enhanced-android"); setupLogo(); setupTransparencyBridge(); }, { once: true });
+    if (boot.app.device === "tv") setupTvKeys();
+    document.addEventListener("DOMContentLoaded", () => { document.documentElement.classList.add("enhanced-android", "enhanced-device-" + boot.app.device); if (boot.app.device === "tv") setupTv(); setupLogo(); setupTransparencyBridge(); }, { once: true });
 
     // upstream follows the address through hashchange, which history calls don't fire
     void webFrame.executeJavaScript(`
@@ -55,6 +57,7 @@ function start() {
     `);
     contextBridge.exposeInMainWorld("StremioEnhancedAPI", {
         platform: "android",   // how plugins know: see docs/plugins.md
+        device: boot.app.device,
         ...alertAPI, ...settingsAPI, ...pluginLogger, ...applyThemeAPI, ...pluginPlayerAPI, ...downloadsAPI,
     });
 

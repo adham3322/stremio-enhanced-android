@@ -28,6 +28,7 @@ import android.provider.OpenableColumns
 import android.provider.Settings
 import android.util.Rational
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -260,6 +261,11 @@ class MainActivity : ComponentActivity() {
 
     // a plugin may only read the clipboard, or bring up the share menu, right after you touch the screen
     private var touchedAt = 0L
+    // on a text field the web view keeps a remote's OK to itself; Enter gets through
+    @SuppressLint("RestrictedApi")   // lint mistakes Android's own method for a library's
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean = super.dispatchKeyEvent(if (e.keyCode != KeyEvent.KEYCODE_DPAD_CENTER) e
+        else KeyEvent(e.downTime, e.eventTime, e.action, KeyEvent.KEYCODE_ENTER, e.repeatCount, e.metaState, e.deviceId, e.scanCode, e.flags, e.source))
+
     override fun onUserInteraction() { super.onUserInteraction(); touchedAt = SystemClock.elapsedRealtime() }
     private fun justTouched() = touchedAt > 0 && SystemClock.elapsedRealtime() - touchedAt < 5000
 

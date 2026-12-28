@@ -5,6 +5,8 @@ import { settingsBuilder } from "@enhanced/preload/ui/settings/settingsBuilder";
 import ExtractMetaData from "@enhanced/utils/ExtractMetaData";
 import { ROOT } from "./shims/fs";
 import { showMessage } from "./host/dialog";
+import { closeLayer, closePlayerMenu, inPlayer } from "./player";
+import { backInPlayer, refocus } from "./tv";
 import css from "./mobile.css";
 
 const LABELS: Record<string, string> = { "Open Plugins Folder": "Add from a file", "Open Themes Folder": "Add from a file" };
@@ -22,8 +24,6 @@ const SUMMARIES: Record<string, string> = {
     player: "Picture-in-picture, orientation, and decoder", general: "Links and bug reports",
     server: "Play torrents on this device", updates: "Version and updates",
 };
-
-const inPlayer = () => location.hash.startsWith("#/player");
 
 export function setupMobile() {
     const style = document.createElement("style");
@@ -49,6 +49,8 @@ export function setupMobile() {
         if (modals.length) return void modals[modals.length - 1].dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
         // a plugin with something open closes that instead
         if (!window.dispatchEvent(new CustomEvent("enhanced-android-back", { cancelable: true }))) return;
+        if (boot.app.device === "tv" ? backInPlayer() : closePlayerMenu()) return;
+        if (!inPlayer() && closeLayer()) { if (boot.app.device === "tv") refocus(); return; }
         const atHome = /^#?\/?(\?.*)?$/.test(location.hash);
         if (atHome || history.length <= 1) tell("ui.quit"); else history.back();
     });
