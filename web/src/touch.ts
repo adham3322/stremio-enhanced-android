@@ -189,6 +189,8 @@ function setupButtons() {
 }
 
 export function setupTouch() {
+    // Stremio Enhanced brings back the last volume, or silence, and there's no volume button here to undo it
+    localStorage.removeItem("stremio_enhanced_volume_state");
     setupGestures();
     setupButtons();
 }

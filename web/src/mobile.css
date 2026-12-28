@@ -32,7 +32,7 @@ html.enhanced-android [class*="group-"]:has([data-row="quit"], [data-row="discor
 
 /* as in Stremio's Android app: the episodes open from the bottom bar and not from an arrow on the edge,
    play is in the middle (touch.ts), and the volume is on the device's own buttons */
-html:is(.enhanced-device-phone, .enhanced-device-tablet) :is([class*="side-drawer-button-layer"],
+html:is(.enhanced-device-phone, .enhanced-device-tablet) :is([class*="side-drawer-button-layer"], [class*="volume-change-indicator"],
     [class*="control-bar-buttons-container-"] > [class*="control-bar-button-"]:is(:first-child, :has(+ [class*="spacing-"]), :has(+ [class*="volume-slider-"])),
     [class*="control-bar-buttons-container-"] > [class*="volume-slider-"]) { display: none !important; }
 
