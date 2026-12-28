@@ -11,7 +11,11 @@
 
 Stremio with plugins and themes, on your phone, tablet or TV.
 
-![Three phone screens: the installed plugins, StremioSync's menu for watching together, and StremioMAL's menu on a title page](docs/screenshot.png)
+![The player on a phone: large pause and skip buttons in the middle, the seek bar with the intro marked by a plugin, and Stremio's buttons along the bottom](docs/player.jpg)
+
+![Three phone screens: the board, the installed plugins, and StremioSync's menu for watching together](docs/phone.png)
+
+![The board on Android TV, with one title in focus](docs/tv.png)
 
 It shows Stremio's own web app, runs Stremio Enhanced's own code inside it, and plays video with mpv. Plugins and themes made for the desktop work without changes, as long as they fit on a small screen.
 
@@ -84,6 +88,8 @@ The APKs are in `app/build/outputs/apk/debug/`. Add `-Pabis=arm64-v8a` to build 
 ## Credits
 
 Built on [Stremio Enhanced](https://github.com/REVENGE977/stremio-enhanced) by REVENGE977. Video by [mpv](https://mpv.io) and [FFmpeg](https://ffmpeg.org), through [libmpv-android](https://github.com/jarnedemeulemeester/libmpv-android). See [NOTICE](NOTICE).
+
+The film in the pictures is [Sintel](https://durian.blender.org), © Blender Foundation, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 
 Stremio is a trademark of its owners. This project isn't affiliated with them.
 
