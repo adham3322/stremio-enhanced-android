@@ -21,7 +21,7 @@ export function adaptSettings() {
     settingsBuilder.addButtons = (buttons: any[], ...rest: any[]) => addButtons(buttons.map((b) => ({ ...b, title: LABELS[b.title] ?? b.title })), ...rest);
 }
 const SUMMARIES: Record<string, string> = {
-    player: "Picture-in-picture, orientation, and decoder", general: "Links and bug reports",
+    player: "Picture-in-picture, video, and decoder", general: "Links and bug reports",
     server: "Play torrents on this device", updates: "Version and updates",
 };
 

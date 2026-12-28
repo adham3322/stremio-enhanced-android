@@ -202,8 +202,8 @@ class MainActivity : ComponentActivity() {
             override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                 fileChooser?.onReceiveValue(null)
                 fileChooser = callback
-                pickFile.launch(params.acceptTypes.firstOrNull { "/" in it } ?: "*/*")
-                return true
+                return try { pickFile.launch(params.acceptTypes.firstOrNull { "/" in it } ?: "*/*"); true }
+                catch (_: ActivityNotFoundException) { fileChooser = null; false }
             }
             override fun getDefaultVideoPoster(): Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ALPHA_8)
         }
@@ -244,7 +244,12 @@ class MainActivity : ComponentActivity() {
             "server.restart" -> server.restart()
             "ui.open" -> openOutside(a.getString(0))
             "ui.quit" -> moveTaskToBack(true)
-            "ui.pickMod" -> { pickedType = a.getString(0); pickMod.launch(arrayOf("*/*")) }
+            "ui.pickMod" -> {
+                pickedType = a.getString(0)
+                // many TVs have none
+                try { pickMod.launch(arrayOf("*/*")) }
+                catch (_: ActivityNotFoundException) { bridge.event("modAdded", JSONObject().put("name", "").put("error", "This device has no file picker. Install a file manager to add files.")) }
+            }
             "ui.linkSettings" -> openLinkSettings()
             "ui.shareLog" -> return shareLog(reply)
             "ui.share" -> {

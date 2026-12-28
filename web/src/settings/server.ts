@@ -13,13 +13,14 @@ export async function reloadServer(): Promise<void> {
 const describe = (s: ServerStatus) => s.state === "running" ? `Running (Stremio's server ${s.version})`
     : s.state === "downloading" ? `Downloading Stremio's server: ${s.progress}%`
     : s.state === "starting" ? "Starting" : s.state === "failed" ? `Stopped: ${s.error}` : "Off";
+const canRestart = (s: ServerStatus) => s.state === "running" || s.state === "failed";
 
-let shown: { status: HTMLElement; set: (on: boolean) => void } | null = null;
+let shown: { show: (s: ServerStatus) => void; row: HTMLElement } | null = null;
 let last = "";
 on("server", (s: ServerStatus) => {
     if (s.state === "running" && last !== "running") void reloadServer();
     last = s.state;
-    if (shown?.status.isConnected) { shown.status.textContent = describe(s); shown.set(s.enabled); }
+    if (shown?.row.isConnected) shown.show(s);
 });
 
 export function buildServerCategoryContent(category: HTMLElement): void {
@@ -43,6 +44,8 @@ export function buildServerCategoryContent(category: HTMLElement): void {
         label: "Another computer's server", description: "To use a server on your network instead, turn this one off and add its address in Settings, Streaming.",
         content: document.createElement("span"),
     }));
-    shown = { status, set: option.setChecked };
-    call<ServerStatus>("server.status").then((s) => { status.textContent = describe(s); option.setChecked(s.enabled); }, () => {});
+    restart.hidden = true;
+    const show = (s: ServerStatus) => { status.textContent = describe(s); option.setChecked(s.enabled); restart.hidden = !canRestart(s); };
+    shown = { show, row: statusRow };
+    call<ServerStatus>("server.status").then(show, () => {});
 }

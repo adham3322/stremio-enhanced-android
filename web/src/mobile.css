@@ -13,6 +13,9 @@
     .enhanced-option-content:has(input) > *, .enhanced-option-input-group { flex: 1 1 auto; min-width: 0; }
     .enhanced-modal-dialog .enhanced-modal-body { padding: 16px; }
 }
+/* lines the arrow up with the title */
+.enhanced-back-link { margin-left: -11px !important; }
+.enhanced-option [hidden] { display: none !important; }
 /* a TV is always full screen */
 html.enhanced-device-tv :is([class*="player-button-"], [class*="horizontal-nav-bar-container-"] [class*="buttons-container-"] > [class*="button-container-"]:not([class*="menu-button"], #stremiosync-dock)) { display: none !important; }
 /* only the video shows in the small window */
