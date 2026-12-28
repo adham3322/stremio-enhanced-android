@@ -43,6 +43,18 @@ export function setupMobile() {
     onPrefs(route);
     route();
 
+    // Stremio's own settings sections open at the top; Enhanced's kept the menu's place, with the title out of sight
+    let before = location.hash;
+    const showFound = () => document.querySelector(".enhanced-search-hit")?.scrollIntoView({ block: "center", behavior: "smooth" });
+    window.addEventListener("hashchange", () => {
+        const from = before;
+        before = location.hash;
+        if (from === before || ![from, before].some((hash) => hash.startsWith("#/settings/enhanced/"))) return;
+        document.querySelector('[class*="pane-"]')?.scrollTo(0, 0);
+        // the settings search scrolls to what it found, but Stremio draws the page again and stops it
+        setTimeout(showFound, 150);
+    });
+
     // the system's back button: the app asks, as only the page knows what is open
     on("back", () => {
         const modals = document.querySelectorAll<HTMLElement>(".enhanced-modal-backdrop");
