@@ -9,6 +9,10 @@ Added:
 - Plugins and themes can tell that they're on Android: `window.StremioEnhancedAPI.platform`, and the class `enhanced-android` on the page. A plugin can also close its own panel on the back button. See [docs/plugins.md](docs/plugins.md).
 - A guide for installing and updating with [Obtainium](docs/obtainium.md).
 
+Security:
+
+- Plugins can no longer reach the channel between the page and the app. Through it, they could get around Stremio Enhanced's limits on player commands. The app now checks those itself too. Everything stayed inside the app: other apps and your files were never reachable.
+
 Changed:
 
 - The logo inside the app is our own, with versions for Christmas, New Year, Valentine's Day, Easter, the solstice and Halloween that follow Stremio's seasons.

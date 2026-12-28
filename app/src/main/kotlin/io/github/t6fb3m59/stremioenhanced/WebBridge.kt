@@ -11,7 +11,7 @@ import androidx.webkit.WebViewFeature
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** The channel to web/src/native.ts. Only Stremio's own page can use it: other sites and frames never see it. */
+/** The channel to web/src/native.ts. Only Stremio's own page can use it, not other sites and frames. native.ts hides it from plugins. */
 class WebBridge(private val web: WebView, private val files: AppFiles, private val handle: (method: String, args: JSONArray, reply: Reply) -> Unit) {
     fun interface Reply { fun send(value: Any?, error: String?) }
 
@@ -43,7 +43,7 @@ class WebBridge(private val web: WebView, private val files: AppFiles, private v
     /** The page gets its files with its code, before anything runs: after a change, the next load needs the new ones. */
     fun refresh() {
         val boot = JSONObject().put("files", JSONObject(files.readAll()))
-            .put("app", JSONObject().put("version", BuildConfig.VERSION_NAME).put("server", ServerControl.ADDRESS))
+            .put("app", JSONObject().put("version", BuildConfig.VERSION_NAME).put("server", ServerControl.ADDRESS).put("tests", BuildConfig.PAGE_DEBUGGING))
         script?.remove()
         script = WebViewCompat.addDocumentStartJavaScript(web, "window.__enhancedBoot=$boot;\n$code", ORIGINS)
     }

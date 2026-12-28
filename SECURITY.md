@@ -18,6 +18,8 @@ There are no analytics and no server of our own.
 
 A plugin runs inside Stremio's page with the same rights as the page: it can read your Stremio session and make requests to any address. That is how Stremio Enhanced works on desktop too. Only install plugins you trust. On Android they can't reach outside the app: no files, contacts or other apps.
 
+Stremio Enhanced's own limits on plugins apply here too: which commands the video player accepts, where plugin files can be saved and what they may be called. On desktop, the part of the app with access to files is kept in a separate space that plugins can't see. Android's WebView has no such separation, so instead the channel to the app is hidden before any plugin runs, and the app itself refuses player commands and file names that aren't allowed.
+
 ## The streaming server
 
 - It's off until you turn it on. Stremio's server is closed source, so the app doesn't ship it: it's downloaded from Stremio over HTTPS, and only runs if its SHA-256 matches the exact file this version was tested with.

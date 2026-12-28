@@ -8,7 +8,7 @@ On desktop, Stremio Enhanced is an Electron app: part of it runs inside Stremio'
 
 - **The part inside the page is Stremio Enhanced's own code,** unchanged, from the `vendor/stremio-enhanced` submodule. `web/build.mjs` bundles it into one script, and the WebView runs it before anything else on `web.stremio.com`, and only there.
 - **What it expects from Electron and Node is replaced** by small stand-ins in `web/src/shims`: files, paths, messages between windows.
-- **The part outside is the Android app** in `app/`. The page and the app talk over one message channel, which the WebView only opens for Stremio's address (`web/src/native.ts` and `WebBridge.kt`).
+- **The part outside is the Android app** in `app/`. The page and the app talk over one message channel, which the WebView only opens for Stremio's address (`web/src/native.ts` and `WebBridge.kt`). Plugins don't get to see that channel, and the app checks what comes through it (`MpvRules.kt`, `AppFiles.kt`).
 
 So plugins find the same `StremioEnhancedAPI`, the same settings page and the same marketplace. When a plugin asks for something Android can't do, it gets an empty answer instead of an error.
 

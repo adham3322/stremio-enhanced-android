@@ -22,6 +22,7 @@ import { setupTransparencyBridge } from "@enhanced/preload/ui/transparencyBridge
 import { ensureBridgeVideo, exposePipBridge, setupVideoBridge } from "@enhanced/preload/ui/videoBridge";
 import { setChapterMarkersEnabledState, setupChapterMarkers } from "@enhanced/preload/ui/player/chapterMarkers";
 import { installStremioToastBridge } from "@enhanced/preload/ui/stremioToastBridge";
+import { connected } from "./native";
 import { prefs } from "./host/prefs";
 import { checkClientUpdate } from "./settings/updates";
 
@@ -74,4 +75,4 @@ function start() {
 }
 
 // frames inside the page get nothing
-if (window.top === window && (window as any).__enhancedNative) start();
+if (window.top === window && connected) start();

@@ -199,9 +199,17 @@ class MainActivity : ComponentActivity() {
         when (method) {
             "fs.write" -> { files.write(a.getString(0), a.getString(1)); bridge.refresh() }
             "fs.delete" -> { files.delete(a.getString(0)); bridge.refresh() }
-            "mpv.command" -> player.command(a.getJSONArray(0).let { l -> Array(l.length(), l::getString) })
-            "mpv.set" -> if (!(held && a.getString(0) == "pause" && a.getString(1) == "no")) player.set(a.getString(0), a.getString(1))
-            "mpv.observe" -> player.observe(a.getString(0))
+            "mpv.command" -> {
+                val command = a.getJSONArray(0).let { l -> List(l.length(), l::getString) }
+                require(MpvRules.command(command)) { "mpv command refused: ${command.firstOrNull()}" }
+                player.command(command.toTypedArray())
+            }
+            "mpv.set" -> {
+                val name = a.getString(0); val value = a.getString(1)
+                require(MpvRules.set(name, value)) { "mpv property refused: $name" }
+                if (!(held && name == "pause" && value == "no")) player.set(name, value)
+            }
+            "mpv.observe" -> { require(MpvRules.read(a.getString(0))) { "mpv property refused" }; player.observe(a.getString(0)) }
             "mpv.reset" -> { player.reset(); active = false; updatePlayback() }
             "http.fetch" -> return http.fetch(a.getJSONObject(0), reply::send)
             "http.abort" -> http.abort(a.getInt(0))

@@ -39,4 +39,28 @@ class AppTest {
         for (secret in listOf("KEY123", "KEY456", "KEY789", "192.168", "2001:db8", "abc", "xyz")) assertFalse(secret, secret in clean)
         assertEquals(true, "12:30:45" in clean)
     }
+
+    @Test fun mpvOnlyDoesWhatStremioNeeds() {
+        val url = "https://a.example/f.mkv"
+        for (good in listOf(listOf("loadfile", url), listOf("loadfile", url, "replace"), listOf("loadfile", url, "replace", "-1", "start=+60.5"), listOf("stop"),
+            listOf("seek", "10", "absolute+exact"), listOf("sub-add", "http://127.0.0.1:11480/s.vtt", "auto", "x", "eng"), listOf("sub-remove", "2")))
+            assertEquals("$good", true, MpvRules.command(good))
+        for (bad in listOf(listOf("run", "sh"), listOf("subprocess"), listOf("screenshot-to-file", "/data/x"), listOf("load-script", "x.lua"), listOf("set", "pause", "no"),
+            listOf("loadfile", "file:///data/x"), listOf("loadfile", "/data/x"), listOf("loadfile", "edl://x"), listOf("loadfile", url, "append"),
+            listOf("loadfile", url, "replace", "-1", "start=+1,stream-record=/data/x"), listOf("loadfile", "$url\n"), listOf("sub-add", "file:///data/x"),
+            listOf("change-list", "glsl-shaders", "append", "/data/x"), listOf("seek", "x"), emptyList()))
+            assertFalse("$bad", MpvRules.command(bad))
+        for (bad in listOf("stream-record", "log-file", "glsl-shaders", "script-opts", "sub-files", "options/log-file", "include")) assertFalse(bad, MpvRules.set(bad, "/data/x"))
+        assertFalse(MpvRules.set("input-default-bindings", "yes"))
+        assertEquals(true, MpvRules.set("hwdec", "mediacodec,mediacodec-copy"))
+    }
+
+    /** Stremio Enhanced's own list, so an update there can't leave this one behind. */
+    @Test fun mpvRulesMatchStremioEnhanced() {
+        val source = File("../vendor/stremio-enhanced/src/utils/mpvSecurity.ts").readText()
+        fun names(start: String, end: String) = Regex("""'([a-z][a-z0-9/-]*)'""").findAll(source.substringAfter(start).substringBefore(end)).map { it.groupValues[1] }.toSet()
+        val set = names("const BOOL_SET_PROPERTIES", "const ALLOWED_SUB_ASS_OVERRIDE_VALUES") + names("const SPECIAL_SET_PROPERTIES", "]);") - "glsl-shaders"
+        assertEquals(set, MpvRules.SET)
+        assertEquals(set + names("const ALLOWED_READ_ONLY_PROPERTIES", "]);"), MpvRules.READ)
+    }
 }
