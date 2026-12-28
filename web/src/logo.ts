@@ -9,7 +9,7 @@ import valentine from "./logos/valentine.svg";
 
 const SEASONS: Record<string, string> = { christmas, newyear, valentine, easter, solstice, halloween };
 
-// Stremio's rule: the season's theme if one is picked, and otherwise Christmas, from 25 November to 7 January
+// Stremio's rule: the season's theme if one is picked (with Premium only), and otherwise Christmas, from 25 November to 7 January
 export function pickLogo(seasonal: boolean, theme?: string | null, month = new Date().getMonth()) {
     if (!seasonal) return plain;
     return SEASONS[theme ?? ""] ?? (month >= 10 || month === 0 ? christmas : plain);
@@ -26,7 +26,7 @@ export function setupLogo() {
         const seasonal = root.hasAttribute("data-seasonal");
         const ctx = seasonal ? await (window as any).core?.getState("ctx").catch(() => null) : null;
         if (seasonal !== root.hasAttribute("data-seasonal")) return;
-        const logo = pickLogo(seasonal, ctx?.profile?.settings?.interfaceTheme);
+        const logo = pickLogo(seasonal, ctx?.profile?.hasPremium ? ctx.profile.settings?.interfaceTheme : null);
         if (logo === shown) return;
         shown = logo;
         // Stremio sets its own on the element, so ours needs !important

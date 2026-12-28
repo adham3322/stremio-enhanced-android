@@ -16,6 +16,7 @@ const raw = (payload: object) => sendToPage(MPV.SHELL_IPC_TO_RENDERER, JSON.stri
 export const emit = (name: string, data: unknown) => raw({ id: 1, type: 1, object: "transport", args: [name, data] });
 
 let playing = false;   // a file is loaded or loading
+let muted = false;
 let pipOn = false, visible = true, fullscreen = false;
 
 function setPlaying(on: boolean) {
@@ -43,8 +44,12 @@ function setProperty(name: unknown, value: unknown) {
     // Stremio picks desktop decoders: Android has its own
     if (v.name === "hwdec") out = value === "no" || prefs.decoder === "software" ? "no" : "mediacodec,mediacodec-copy";
     if (typeof out === "boolean") out = out ? "yes" : "no";
+    if (v.name === "mute") muted = out === "yes";
     tell("mpv.set", v.name, String(out));
 }
+
+// one of Stremio's own shortcuts, so its buttons show what happened
+const press = (key: string) => { for (const type of ["keydown", "keyup"]) document.dispatchEvent(new KeyboardEvent(type, { key, code: `Key${key.toUpperCase()}`, bubbles: true })); };
 
 function observe(name: unknown) {
     if (!isAllowedMpvReadProperty(name)) return console.warn(`[Android] mpv property refused: ${name}`);
@@ -133,7 +138,7 @@ export function setupMpv() {
         if (!playing) return;
         emit("media.status", { paused: d.paused });
         // a plugin may refuse the pause, as in a room that follows its host: silent then, rather than out loud
-        if (d.unplugged) setTimeout(() => { if (playing && cache.get("pause") === false) setProperty("mute", true); }, 700);
+        if (d.unplugged) setTimeout(() => { if (playing && !muted && cache.get("pause") === false) press("m"); }, 700);
     });
     on("visible", (d: { visible: boolean }) => {
         visible = d.visible;
