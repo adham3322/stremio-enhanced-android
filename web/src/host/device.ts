@@ -1,4 +1,4 @@
-// Pasting and Android's share menu, the way web pages ask for them: WebView refuses the first and lacks the second
+// Pasting and the share menu for web pages, which WebView doesn't offer
 import { call } from "../native";
 
 const refused = (e: Error) => { throw new DOMException(e.message, "NotAllowedError"); };

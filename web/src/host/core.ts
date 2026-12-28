@@ -1,5 +1,5 @@
-// Stremio's shell player refuses every stream while no streaming server answers: on desktop one always runs, here it's optional.
-// It gets the address anyway, so direct links play. Torrents still say that the server is off, as that's read from its settings.
+// Stremio's player refuses every stream without a streaming server, which is optional here.
+// So it always gets an address: direct links play, and torrents still say the server is off.
 import { boot, call, on } from "../native";
 
 const patched = new WeakSet<object>();
@@ -19,7 +19,7 @@ export function keepServerAddress(core: any): any {
     return core;
 }
 
-// Stremio's usual address may belong to its own app, which answers nothing while Android has it paused. Ours is another port
+// Stremio's own app may hold the usual port, so ours is another one
 const USUAL = /^http:\/\/(127\.0\.0\.1|localhost):11470\/?$/;
 
 export async function useOwnServer(core: any): Promise<string> {
@@ -31,7 +31,7 @@ export async function useOwnServer(core: any): Promise<string> {
     return own;
 }
 
-// Stremio's "Streaming server is not available" is only news when ours failed, or when another computer's doesn't answer
+// no "server is not available" while it's off on purpose
 export const expectedAway = (state: string, address: string) => address.startsWith(boot.app.server) && ["off", "downloading", "starting"].includes(state);
 
 export function setupCore() {

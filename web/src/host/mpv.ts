@@ -75,7 +75,7 @@ for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, (e)
 
 function observe(name: unknown) {
     if (!isAllowedMpvReadProperty(name)) return console.warn(`[Android] mpv property refused: ${name}`);
-    // Stremio's player starts by observing path: a second time means a new player, which needs every value again
+    // observing path again means a new player, which needs every value
     if (name === "path" && observed.has("path")) {
         observed.clear();
     }
@@ -190,11 +190,11 @@ export function setupMpv() {
     for (const name of ALWAYS) tell("mpv.observe", name);
     on("mpv", onMpv);
     on("link", (url: string) => { if (appReady) emit("open-media", url); else pendingLink = url; });
-    // headset buttons, unplugged headphones and other apps taking the sound: through Stremio's own controls, so plugins see it too
+    // pausing from outside goes through Stremio's own controls, so plugins see it too
     on("media", (d: { paused: boolean; unplugged?: boolean }) => {
         if (!playing) return;
         emit("media.status", { paused: d.paused });
-        // a plugin may refuse the pause, as in a room that follows its host: silent then, rather than out loud
+        // a plugin can refuse the pause (a room follows its host): then go silent
         quietUntil = d.unplugged ? performance.now() + 2500 : 0;
         if (d.unplugged) for (const ms of [500, 1000, 1600, 2300]) setTimeout(goQuiet, ms, ms === 500);
     });

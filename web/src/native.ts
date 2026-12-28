@@ -5,8 +5,8 @@ export interface AppInfo { version: string; server: string; tests?: boolean; dev
 const w = window as any;
 const port: Port | undefined = w.__enhancedNative;
 export const boot: { files: Record<string, string>; app: AppInfo } = w.__enhancedBoot ?? { files: {}, app: { version: "0.0.0", server: "" } };
-// Plugins share this page. On desktop they can't reach the app behind it, so here they don't get to see the channel either.
-// Copies of what it needs, too: a plugin could swap JSON.stringify to change a call. The app checks calls as well.
+// Plugins share this page, so the channel to the app is hidden from them.
+// It uses its own copies: a plugin could swap JSON.stringify to change a call.
 const { parse, stringify } = JSON;
 delete w.__enhancedNative;
 delete w.__enhancedBoot;

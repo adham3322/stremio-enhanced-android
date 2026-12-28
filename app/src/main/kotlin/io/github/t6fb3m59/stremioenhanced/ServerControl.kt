@@ -93,6 +93,6 @@ class ServerControl(private val context: Context, private val changed: (JSONObje
 
     private fun update(newState: String, why: String = "") { state = newState; error = why; changed(status()) }
 
-    // not Stremio's usual 11470: its own app may hold that, and answers nothing while Android has it paused
+    // not the usual 11470: Stremio's own app may hold it
     companion object { const val ADDRESS = "http://127.0.0.1:11480" }
 }

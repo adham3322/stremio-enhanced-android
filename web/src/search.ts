@@ -1,4 +1,4 @@
-// Next to a plugin's button, "Search or paste link" gets cut off to "Search or". Then it just says "Search"
+// "Search or paste link" becomes "Search" when a plugin's button leaves too little room
 import { call } from "./native";
 
 const BOX = '[class*="search-bar-container"] [class*="search-input"]';

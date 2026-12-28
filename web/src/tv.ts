@@ -1,5 +1,5 @@
 // A TV has a remote: its arrows move the focus, as the arrow keys do in Stremio Enhanced on desktop.
-// In the player Stremio uses the arrows for skipping and volume, so there the controls get their own way to be reached
+// In the player the arrows skip and change the volume, so the controls are reached another way
 import { setupKeyboardNavigationFix } from "@enhanced/preload/ui/keyboardNavFix";
 import { closePlayerMenu, inPlayer, openPlayerMenu, playerBox } from "./player";
 import { nearest, type Direction } from "./tvMoves";
@@ -83,7 +83,7 @@ export function backInPlayer(): boolean {
     return true;
 }
 
-// a page without focus gives no hint where the remote is: start on its first poster, episode or stream, or where you were
+// start on the first poster, episode or stream, or where you were
 const PLACES = ['[class*="play-button-"]', '[class*="stream-"][class*="label-container-"]', '[class*="video-"][class*="label-container-"]', '[class*="meta-item-link-"]',
     '[class*="addon-container-"]', '[class*="account-row-"]', '[class*="content"] a[class*="button-container"]:not([class*="nav-"], [class*="pill-"], [class*="imdb-"])'];
 const seen = new Map<string, HTMLElement>();
@@ -101,7 +101,7 @@ function startSomewhere() {
     }, 250);
 }
 
-// moving onto a text field shouldn't open the keyboard: OK does. Unless OK is what brought you there, as with Stremio's search
+// OK opens the keyboard, not just moving onto a text field
 type Field = HTMLInputElement | HTMLTextAreaElement;
 const isField = (e: unknown): e is Field => e instanceof HTMLTextAreaElement || (e instanceof HTMLInputElement && !/^(checkbox|radio|range|button|submit|file|color)$/.test(e.type));
 let writing: Field | null = null, pressedOk = 0;

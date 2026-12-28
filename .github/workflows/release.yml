@@ -27,7 +27,7 @@ jobs:
           cache-provider: basic   # the default one isn't open source
       - run: npm ci
         working-directory: web
-      # the release key lives in repository secrets: every version must be signed with the same one, or phones refuse the update
+      # phones refuse an update signed with another key, so it's always the one in the repo's secrets
       - name: Signed APKs, versioned by the tag
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}

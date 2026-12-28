@@ -39,7 +39,7 @@ class PlaybackService : Service() {
         private var wanted = false
         private var foreground = false
         fun start(context: Context) { wanted = true; context.startForegroundService(Intent(context, PlaybackService::class.java)) }
-        // Android crashes the app if a service stops before it reached the foreground, so then it stops itself
+        // stopping it before it's in the foreground would crash the app
         fun stop(context: Context) { wanted = false; if (foreground) context.stopService(Intent(context, PlaybackService::class.java)) }
     }
 }

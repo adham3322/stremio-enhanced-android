@@ -50,7 +50,7 @@ android {
             buildConfigField("boolean", "PAGE_DEBUGGING", "true")
         }
         release {
-            // -PpageDebugging: the release build, but its page can be driven by tests, and it installs beside the real app. Never for publishing.
+            // -PpageDebugging: a release build for tests, installed beside the real app. Never publish it.
             if (providers.gradleProperty("pageDebugging").isPresent) applicationIdSuffix = ".test"
             buildConfigField("boolean", "PAGE_DEBUGGING", "${providers.gradleProperty("pageDebugging").isPresent}")
             isMinifyEnabled = true
@@ -62,7 +62,7 @@ android {
     splits { abi { isEnable = true; reset(); include(*abis); isUniversalApk = false } }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }
     sourceSets["main"].jniLibs.directories.add("${layout.buildDirectory.get()}/node/bin")
-    // the C++ library comes from libmpv, which needs one as new as its own: an older NDK's copy crashes the app
+    // use libmpv's copy of the C++ library: an older one crashes the app
     packaging { jniLibs { useLegacyPackaging = true } }
     buildFeatures { buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

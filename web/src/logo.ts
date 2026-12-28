@@ -9,7 +9,7 @@ import valentine from "./logos/valentine.svg";
 
 const SEASONS: Record<string, string> = { christmas, newyear, valentine, easter, solstice, halloween };
 
-// Stremio's rule: the season's theme if one is picked (with Premium only), and otherwise Christmas, from 25 November to 7 January
+// as Stremio does: the picked season (Premium only), or Christmas from 25 November to 7 January
 export function pickLogo(seasonal: boolean, theme?: string | null, month = new Date().getMonth()) {
     if (!seasonal) return plain;
     return SEASONS[theme ?? ""] ?? (month >= 10 || month === 0 ? christmas : plain);
