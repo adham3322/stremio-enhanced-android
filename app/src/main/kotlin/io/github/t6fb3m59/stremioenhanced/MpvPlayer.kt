@@ -1,6 +1,7 @@
 package io.github.t6fb3m59.stremioenhanced
 
 import android.content.Context
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -37,13 +38,16 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         mapOf(
             "config" to "no", "profile" to "fast", "vo" to "null", "gpu-context" to "android", "opengl-es" to "yes",
             "hwdec" to "mediacodec,mediacodec-copy", "hwdec-codecs" to "h264,hevc,mpeg4,mpeg2video,vp8,vp9,av1",
-            "ao" to "audiotrack,opensles", "audio-set-media-role" to "yes", "volume-max" to "200",
+            // only aaudio really pauses: the others drop the sound they hold, and the film jumps ahead 0.2 s. Before 12L it's stereo only
+            "ao" to if (Build.VERSION.SDK_INT >= 32) "aaudio,audiotrack,opensles" else "audiotrack,opensles",
+            "audio-set-media-role" to "yes", "volume-max" to "200",
             "tls-verify" to "yes", "tls-ca-file" to certs.path,
             "input-default-bindings" to "no", "osc" to "no", "osd-level" to "0", "ytdl" to "no", "load-scripts" to "no",
             "demuxer-max-bytes" to "${64 * 1024 * 1024}", "demuxer-max-back-bytes" to "${32 * 1024 * 1024}", "cache" to "yes",
             "idle" to "yes", "force-window" to "no", "keep-open" to "no", "save-position-on-quit" to "no",
             "msg-level" to "all=info,vo/gpu/aimagereader=v",   // the decoder's real size is in there
             "sub-fonts-dir" to "/system/fonts", "sub-font" to "Roboto",
+            "sub-font-size" to "55",   // what Stremio's 100% is made for; mpv's own is 38 since 0.40
         ).forEach { (k, v) -> mpv.setOptionString(k, v) }
         mpv.init()
         mpv.requestLogMessages("terminal-default")   // as msg-level says
@@ -165,7 +169,12 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
             if (now - sentAt < 200 && abs(time - sentTime) < 1) return
             sentAt = now; sentTime = time
         }
-        if (property == "pause") { paused = value == "yes"; sentAt = 0 }
+        if (property == "pause") {
+            paused = value == "yes"
+            sentAt = 0
+            // where it stopped: no more changes come to tell
+            if (paused) run { mpv.getPropertyString("time-pos")?.let { reportProperty("time-pos", it) } }
+        }
         reportProperty(property, if (property == "video-params") withHdr(value) else value)
     }
 

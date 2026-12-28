@@ -29,6 +29,8 @@ Fixed:
 - A tap where the hidden timeline or buttons are skipped, opened a menu or left the player. It only shows the controls now.
 - Stremio's volume picture showed in the middle of the player while a film loaded.
 - Holding the + and - buttons for the subtitles now keeps counting.
+- Subtitles inside the video were a third too small.
+- After a pause the film jumped ahead by about a fifth of a second (fixed from Android 12L on). In a StremioSync room that added up, and you drifted from the others with every pause.
 - Picture-in-picture: the subtitles show in the small window too, the player's controls and what plugins put on the screen don't, and the film no longer turns white for a moment while it shrinks.
 - Many films were drawn slightly too flat, by about 1%, with a few extra rows at the bottom. The size and the edges are right now, and that replaces the earlier fix for the green line under AV1 videos.
 - Tablets: the full screen button works outside the player too, and a film follows how you hold the tablet. The landscape setting, which Android ignores there, is gone from tablets.
