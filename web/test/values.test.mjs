@@ -38,7 +38,7 @@ test("events of a replaced load are ignored", () => {
 test("a playlist's redirect keeps the load", () => {
     const l = new Loads();
     const id = l.begin(true);
-    l.startFile(); l.redirected(); l.startFile(); l.fileLoaded();
+    l.startFile(); l.again(); l.startFile(); l.fileLoaded();
     assert.equal(l.ready(), id);
 });
 

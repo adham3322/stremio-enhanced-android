@@ -15,6 +15,7 @@ Changed:
 Fixed:
 
 - Nothing played while Stremio's own app was installed and paused in the background. The streaming server now has a port of its own, 11480.
+- A film goes on where it was after the connection drops, instead of stopping for good.
 - The film pauses when headphones are unplugged.
 - Pausing from the lock screen, a headset or picture-in-picture works in a StremioSync room: it goes through Stremio's own controls, so plugins see it.
 - With background sound off, a plugin can't start the film again after you leave the app.

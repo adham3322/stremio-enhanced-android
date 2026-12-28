@@ -39,7 +39,8 @@ export class Loads {
         return (this.sent = this.current);
     }
     get waiting() { return this.pending.length > 0; }
-    redirected() {
+    // the same load once more: a playlist's redirect, or a dropped connection
+    again() {
         if (this.current === null || this.pending.length) return;
         this.pending.push(this.current);
         this.loaded = this.sent = null;

@@ -4,10 +4,14 @@ import { isAllowedMpvReadProperty, validateMpvCommand, validateMpvSetProperty } 
 import { boot, on, tell } from "../native";
 import { ipcMain, sendToPage } from "../shims/electron";
 import { onPrefs, prefs, setPref } from "./prefs";
+import { Resume } from "./resume";
 import { Loads, parseValue } from "./values";
 
 const MPV = ENHANCED_API.MPV;
 const loads = new Loads();
+const resume = new Resume();
+const ending = new Set<string>();
+let retry: ReturnType<typeof setTimeout> | undefined;   // waiting to load a cut film again
 const observed = new Set<string>();   // what the page asked for
 const cache = new Map<string, unknown>();
 const ALWAYS = ["pause", "time-pos", "duration", "chapter-list", "path", "video-params", "track-list"];
@@ -29,6 +33,9 @@ function command(name: unknown, args: unknown[]) {
     if (!v.ok) return console.warn(`[Android] mpv command refused: ${v.reason}`);
     if (v.name === "loadfile" || v.name === "stop") {
         const loadId = loads.begin(v.name === "loadfile");
+        clearTimeout(retry);
+        retry = undefined;
+        resume.begin(v.name === "loadfile" ? String(v.args[0]) : null);
         cache.delete("chapter-list");
         sendToPage(MPV.CHAPTERS_UPDATED, []);
         setPlaying(v.name === "loadfile");
@@ -45,6 +52,8 @@ function setProperty(name: unknown, value: unknown) {
     if (v.name === "hwdec") out = value === "no" || prefs.decoder === "software" ? "no" : "mediacodec,mediacodec-copy";
     if (typeof out === "boolean") out = out ? "yes" : "no";
     if (v.name === "mute") muted = out === "yes";
+    // a skip while the connection is down counts for the next try
+    if (v.name === "time-pos" && retry) return void (resume.position = Number(value) || 0);
     tell("mpv.set", v.name, String(out));
 }
 
@@ -109,21 +118,45 @@ function onMpv(e: { type: string; name: string; value: string | null; reason: nu
         const data = parseValue(e.name, e.value);
         // mpv clears these as a file ends, before saying so: Stremio would read 0 and ignore the end
         if (data === null && (e.name === "time-pos" || e.name === "chapter-list" || e.name === "track-list")) return;
+        // and these mean the end to plugins: held back until it's known whether the film goes on
+        if (playing && (e.name === "path" || e.name === "duration")) {
+            if (data === null) return void ending.add(e.name);
+            ending.delete(e.name);
+            if (resume.resuming && data === cache.get(e.name)) return;
+        }
+        if (e.name === "time-pos") resume.at(Number(data));
+        else if (e.name === "duration" && data) resume.length = Number(data);
         cache.set(e.name, data);
         if (e.name === "chapter-list") sendToPage(MPV.CHAPTERS_UPDATED, chapters());
         if (observed.has(e.name)) emit("mpv-prop-change", { name: e.name, data });
     } else if (e.type === "start") loads.startFile();
-    else if (e.type === "loaded") { loads.fileLoaded(); aspect(); }
+    else if (e.type === "loaded") { loads.fileLoaded(); resume.loaded(); aspect(); }
     else if (e.type === "restart") {
         const loadId = loads.ready();
         if (loadId !== null) emit("mpv-event-video-ready", { loadId, ready: true });
     } else if (e.type === "end") {
         const reason = END_REASONS[e.reason] ?? "other";
-        if (reason === "redirect") return loads.redirected();
-        if (loads.waiting) return;
+        if (reason === "redirect") return loads.again();
+        if (loads.waiting) return ending.clear();
+        const wait = resume.wait(reason, navigator.onLine);
+        if (wait !== null) {
+            console.warn(`[Android] the stream was cut at ${Math.round(resume.position)} s: trying again`);
+            retry = setTimeout(tryAgain, wait);
+            return emit("mpv-prop-change", { name: "paused-for-cache", data: true });
+        }
         setPlaying(false);
+        for (const name of ending) { cache.set(name, null); if (observed.has(name)) emit("mpv-prop-change", { name, data: null }); }
+        ending.clear();
         emit("mpv-event-ended", { reason, error: reason === "error" ? { message: e.error || "Stream failed to load", critical: true } : null });
     }
+}
+
+function tryAgain() {
+    if (!retry) return;
+    clearTimeout(retry);
+    retry = undefined;
+    loads.again();
+    tell("mpv.command", resume.command());
 }
 
 const num = (name: string) => { const v = Number(cache.get(name)); return Number.isFinite(v) ? v : null; };
@@ -150,6 +183,7 @@ export function setupMpv() {
         sendToPage(IPC_CHANNELS.PIP_STATE_CHANGED, pipOn);
     });
     onPrefs(aspect);
+    window.addEventListener("online", () => { if (retry) { clearTimeout(retry); retry = setTimeout(tryAgain, 500); } });
 
     ipcMain.on(MPV.IS_AVAILABLE, (e) => { e.returnValue = true; });
     ipcMain.on(MPV.SHELL_IPC_TO_MAIN, (_e, text) => onShellMessage(text));
