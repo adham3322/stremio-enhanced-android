@@ -6,17 +6,17 @@
 
 **A sign-in or addon install opens another Stremio app.** Both apps can open `stremio://` links. Go to Settings, General, **Open links in this app**, and turn the links on there. Turn them off for the other app if Android doesn't let you.
 
-**"Streaming server is not available".** You see this when you open a torrent while torrents are off, when the phone's server failed, or when another computer's server doesn't answer. Debrid and direct links play without it. For torrents, turn on **Play torrents on this device** in Settings, Server.
+**"Streaming server is not available".** You see this when you open a torrent while torrents are off, when the phone's server failed, or when another computer's server doesn't answer. Debrid and direct links play without it. For torrents, turn on **Play torrents on this device** in Settings, Streaming Server.
 
-**The streaming server shows "Stopped".** Press **Restart** next to it. If it says the file isn't the one this version was tested with, update the app.
+**The streaming server shows "Stopped".** Press **Restart** next to it. If it says the file isn't the one this version was made for, update the app.
 
-**Sound but no picture, wrong colors, or stutter.** Set the decoder to software in Settings, Player, and play the video again. If that helps, please open an issue with your phone's model.
+**Sound but no picture, wrong colors, or stutter.** Set the decoder to software in Settings, Player (under Stremio Enhanced), and play the video again. If that helps, please open an issue with your phone's model.
 
 **A video doesn't start.** Try another stream first. If none work, check whether the same stream plays on another device.
 
 **The film stopped when the connection dropped.** It goes on by itself once the phone is online again. If the stream can't be reached for about a minute after that, open it again: Stremio remembers where you were.
 
-**The sound stops when I leave the app.** Turn on **Keep playing in the background** in Settings, Player. If it still stops after a while, turn off battery optimization for the app in Android's settings.
+**The sound stops when I leave the app.** Turn on **Keep playing in the background** in Settings, Player (under Stremio Enhanced). If it still stops after a while, turn off battery optimization for the app in Android's settings.
 
 **A plugin doesn't work or looks wrong.** Turn it off and on again, then restart the app. Some plugins are made for a wide screen and a mouse: tell the plugin's author, and mention that you use Android.
 

@@ -22,7 +22,7 @@ Stremio Enhanced's own limits on plugins apply here too: which commands the vide
 
 ## The streaming server
 
-- It's off until you turn it on. Stremio's server is closed source, so the app doesn't ship it: it's downloaded from Stremio over HTTPS, and only runs if its SHA-256 matches the exact file this version was tested with.
+- It's off until you turn it on. Stremio's server is closed source, so the app doesn't ship it: it's downloaded from Stremio over HTTPS, and only runs if its SHA-256 matches the exact file this version was made for.
 - It listens on `127.0.0.1` only, so other devices on your network can't reach it. Other apps on the same phone can.
 - Torrents show your IP address to everyone sharing them, and you upload while you watch. The app says so before you turn it on.
 

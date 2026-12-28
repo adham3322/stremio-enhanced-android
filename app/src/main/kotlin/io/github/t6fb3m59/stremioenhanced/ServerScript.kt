@@ -32,14 +32,14 @@ class ServerScript(private val dir: File) {
         }
         if (hash.digest().joinToString("") { "%02x".format(it) } != SHA256) {
             temp.delete()
-            throw IOException("Stremio's server file isn't the one this version of the app was tested with")
+            throw IOException("Stremio's server file isn't the one this version of the app was made for")
         }
         if (!temp.renameTo(file)) throw IOException("Couldn't save the server")
         File(dir, "version").writeText(VERSION)
     }
 
     companion object {
-        // pinned: it runs with the app's rights, so only the exact file that was tested may start
+        // pinned: it runs with the app's rights, so only the exact file this version knows may start
         const val VERSION = "4.20.17"
         private const val URL = "https://dl.strem.io/server/v$VERSION/android/server.js"
         private const val SHA256 = "0208e5a0cc7b6a7ec01307825daf9f3459e614b80ebbe84fe5489a49260a077e"

@@ -16,7 +16,7 @@ So plugins find the same `StremioEnhancedAPI`, the same settings page and the sa
 
 Stremio's page has a player for its desktop app, where the video is drawn by mpv outside the page. Stremio Enhanced makes the page use that player, and this app answers its mpv commands with libmpv. This is also why Stremio's page is given the address of a streaming server when there is none: its desktop player won't start without one. Direct and debrid links don't go through it.
 
-mpv uses the phone's hardware decoder and falls back to software by itself. If a video looks wrong, pick software in Settings, Player.
+mpv uses the phone's hardware decoder and falls back to software by itself. If a video looks wrong, pick software in Settings, Player (under Stremio Enhanced).
 
 When the connection drops, mpv gives up on the file. The app then opens it again where it was, as soon as the phone has a network again. If the phone is online and the stream still can't be reached, it tries for about a minute. Switching between Wi-Fi and mobile data works the same way.
 
@@ -24,7 +24,7 @@ Pausing from outside the page (lock screen, headset, picture-in-picture, unplugg
 
 ## Torrents
 
-Torrents need Stremio's streaming server, `server.js`. It's made for Node.js, so the app includes Stremio's build of Node for Android. When you turn on **Play torrents on this device**, the app downloads `server.js` from Stremio, checks that it's the exact file this version was tested with, and runs it in a process of its own. A crash there doesn't take the app down. The server only listens on the phone itself.
+Torrents need Stremio's streaming server, `server.js`. It's made for Node.js, so the app includes Stremio's build of Node for Android. When you turn on **Play torrents on this device**, the app downloads `server.js` from Stremio, checks that it's the exact file this version was made for, and runs it in a process of its own. A crash there doesn't take the app down. The server only listens on the phone itself.
 
 To use a server on another computer, leave this off and put that computer's address in Stremio's own Settings, Streaming.
 

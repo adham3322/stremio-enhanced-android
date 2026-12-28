@@ -6,7 +6,8 @@ All notable changes to this project are listed here. Versions follow [SemVer](ht
 
 Added:
 
-- Plugins and themes can tell that they're on Android: `window.StremioEnhancedAPI.platform`, and the class `enhanced-android` on the page. A plugin can also close its own panel on the back button. See [docs/plugins.md](docs/plugins.md).
+- Android TV: the app works with a remote.
+- Plugins and themes can tell that they're on Android, and whether it's a phone, a tablet or a TV: `window.StremioEnhancedAPI.platform` and `device`, and classes on the page. A plugin can also close its own panel on the back button. See [docs/plugins.md](docs/plugins.md).
 - Plugins can bring up Android's share menu with `navigator.share`.
 - A guide for installing and updating with [Obtainium](docs/obtainium.md).
 
@@ -25,6 +26,10 @@ Fixed:
 - A film goes on where it was after the connection drops, instead of stopping for good.
 - "Can't reach Stremio" goes away by itself once the connection is back. It used to stay in front even after Stremio had loaded.
 - The film pauses when headphones are unplugged. If a StremioSync room starts it again, it goes silent instead.
+- Back closes an open menu or dialog instead of leaving the page.
+- **Add from a file** is back on phones. A layout rule hid it.
+- The search box says "Search" when there's no room for "Search or paste link".
+- The "Watch now" button on the next episode's card is readable.
 - Paste buttons work, in Stremio and in plugins. Reading the clipboard only works right after you touch the screen.
 - Plugins hear about it when the sound is muted or unmuted.
 - Pausing from the lock screen, a headset or picture-in-picture works in a StremioSync room: it goes through Stremio's own controls, so plugins see it.

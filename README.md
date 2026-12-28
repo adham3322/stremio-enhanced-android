@@ -3,9 +3,9 @@
 [![CI](https://github.com/t6fb3m59/stremio-enhanced-android/actions/workflows/ci.yml/badge.svg)](https://github.com/t6fb3m59/stremio-enhanced-android/actions/workflows/ci.yml)
 [![License: AGPL v3+](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg)](LICENSE)
 
-> **Early versions (0.x).** The app works and is tested on a Pixel 7 Pro and in Android's emulator, but other phones and tablets haven't had much time yet, and things may still change before 1.0. Each release lists its changes in the [changelog](CHANGELOG.md), and the app tells you about new ones. If something breaks or feels off, please [open an issue](https://github.com/t6fb3m59/stremio-enhanced-android/issues).
+> **Early versions (0.x).** Things may still change before 1.0. Each release lists its changes in the [changelog](CHANGELOG.md), and the app tells you about new ones. If something breaks or feels off, please [open an issue](https://github.com/t6fb3m59/stremio-enhanced-android/issues).
 
-[Stremio Enhanced](https://github.com/REVENGE977/stremio-enhanced) for Android: Stremio with plugins and themes, on your phone or tablet. This is an unofficial port. It isn't made or endorsed by Stremio or by Stremio Enhanced's author.
+[Stremio Enhanced](https://github.com/REVENGE977/stremio-enhanced) for Android: Stremio with plugins and themes, on your phone, tablet or TV. This is an unofficial port. It isn't made or endorsed by Stremio or by Stremio Enhanced's author.
 
 ![Three phone screens: the installed plugins, the marketplace, and StremioMAL's menu on a title page](docs/screenshot.png)
 
@@ -17,6 +17,7 @@ It shows Stremio's own web app, runs Stremio Enhanced's own code inside it, and 
 - **mpv for playback:** plays the formats Android's own player often can't, such as MKV with styled subtitles, using the phone's hardware decoder when it can. Subtitles from addons, audio tracks, speed and delay work from Stremio's player as usual.
 - **Torrents on the phone, if you want them:** turn on **Play torrents on this device** and the app downloads Stremio's streaming server and runs it on the phone, where only the phone can reach it. Off by default. Debrid and direct links never need it, and a streaming server on your network works too.
 - **Made for a phone:** landscape while playing, picture-in-picture, headset and lock screen controls, sound in the background, the back button and gesture, and `stremio://` and magnet links. The film pauses when you unplug headphones or get a call, and goes on where it was when the connection comes back.
+- **Android TV:** works with the remote. The arrows move around, OK selects and Back closes what's open. In the player, OK pauses, Left and Right skip, and Up or Down opens the controls.
 - **Your account, addons and library:** sign in as on any other device. Or use it as a guest.
 - **Private by default:** no ads, no analytics, no server of our own. See [SECURITY.md](SECURITY.md) for what is sent where.
 
@@ -45,7 +46,6 @@ More in [docs/how-it-works.md](docs/how-it-works.md), [docs/obtainium.md](docs/o
 
 - Not there: controller support, mpv shaders and `mpv.conf`, seek bar thumbnails, audio output modes, custom subtitle fonts, Discord activity, and Stremio Enhanced's own updater (this app has its own).
 - Plugins can't open the plugins folder in a file manager. **Add from a file** takes its place.
-- Android TV isn't supported yet: the app needs a touch screen.
 
 ## Building
 
