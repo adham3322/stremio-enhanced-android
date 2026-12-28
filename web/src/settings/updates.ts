@@ -15,8 +15,8 @@ export async function checkClientUpdate(byHand = false): Promise<boolean> {
         const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=20`);
         if (!res.ok && res.status !== 404) throw new Error(`GitHub answered ${res.status}`);
         const releases: any[] = res.ok ? await res.json() : [];
-        // test versions are offered only to those already on one
-        const testing = boot.app.version.includes("-");
+        // pre-releases are offered only to those already on one: every 0.x is
+        const testing = boot.app.version.startsWith("0.") || boot.app.version.includes("-");
         let release: any = null, version = boot.app.version;
         for (const r of releases) {
             const v = String(r.tag_name).replace(/^v/, "");

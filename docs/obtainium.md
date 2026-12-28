@@ -21,7 +21,7 @@ On phones with Google Play, Play Protect may say it hasn't seen the app before. 
 
 Obtainium checks by itself now and then. To check right away, pull its list down. When there's a new version, press **Update** next to Stremio Enhanced. Your plugins, themes and settings stay.
 
-This app also tells you about new versions. Install them from Obtainium all the same: it can't read version names like `beta.2` off the phone, so after an update by hand it may show the wrong version.
+This app also tells you about new versions. You can install them either way.
 
 ## You installed the APK by hand before
 

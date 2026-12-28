@@ -35,7 +35,7 @@ Fixed:
 - Settings: a section opens at its top, and what you find with the settings search is on the screen.
 - A page opened by a plugin could close the whole app if it crashed.
 
-## 0.1.0-beta.2 (2026-12-28)
+## 0.2.0 (2026-12-28)
 
 Added:
 
@@ -73,7 +73,7 @@ Fixed:
 - A plugin that watches which film is playing no longer makes Stremio's player start over, as fixed in Stremio Enhanced.
 - The home page no longer warns that the streaming server is missing while it's switched off. The warning still shows when the server fails, or when another computer's server doesn't answer.
 
-## 0.1.0-beta.1 (2026-12-28)
+## 0.1.0 (2026-12-28)
 
 Added:
 
