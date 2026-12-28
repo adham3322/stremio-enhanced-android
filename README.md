@@ -18,9 +18,11 @@ It shows Stremio's own web app, runs Stremio Enhanced's own code inside it, and 
 
 - **Plugins and themes:** the same files as on desktop. Install them from the built-in marketplace or add your own from a file, turn plugins on and off without a restart, and change their settings. The app checks them for updates.
 - **mpv for playback:** plays the formats Android's own player often can't, such as MKV with styled subtitles, using the phone's hardware decoder when it can. Subtitles from addons, audio tracks, speed and delay work from Stremio's player as usual.
-- **Torrents on the phone, if you want them:** turn on **Play torrents on this device** and the app downloads Stremio's streaming server and runs it on the phone, where only the phone can reach it. Off by default. Debrid and direct links never need it, and a streaming server on your network works too.
-- **Made for a phone:** touch controls in the player (tap for the controls, double tap to skip, hold for double speed), landscape while playing, picture-in-picture, headset and lock screen controls, sound in the background, the back button and gesture, and `stremio://` and magnet links. The film pauses when you unplug headphones or get a call, and goes on where it was when the connection comes back.
-- **Android TV:** works with the remote. The arrows move around, OK selects and Back closes what's open. In the player, OK pauses, Left and Right skip, and Up or Down opens the controls.
+- **Torrents on the phone, if you want them:** turn on **Play torrents on this device** and the app downloads Stremio's streaming server, runs it on the phone, where only the phone can reach it, and keeps it up to date. Off by default. Debrid and direct links never need it, and a streaming server on your network works too.
+- **A player for touch:** tap for the controls, double tap a side to skip, hold for double speed. Episodes, subtitles, speed and audio open as a sheet on the side. Films can also open in another player app.
+- **Made for a phone:** landscape while playing, picture-in-picture with subtitles, headset and lock screen controls, sound in the background, the back button and gesture, and `stremio://` and magnet links. The film pauses when you unplug headphones or get a call, and goes on where it was when the connection comes back.
+- **Android TV:** works with the remote or a game controller. The arrows move around, OK selects and Back closes what's open. In the player, OK pauses, Left and Right skip, and Up or Down opens the controls. See [Controllers](docs/controllers.md).
+- **The newest Stremio, or an earlier one:** Stremio updates itself, and if an update breaks something you can pick an earlier version in the settings.
 - **Your account, addons and library:** sign in as on any other device. Or use it as a guest.
 - **Private by default:** no ads, no analytics, no server of our own. See [SECURITY.md](SECURITY.md) for what is sent where.
 
@@ -43,12 +45,27 @@ It installs next to the official Stremio app. To update by hand, install the new
 2. Plugins, themes and the marketplace are in Settings, under Stremio Enhanced. To use a plugin file you downloaded, go to Plugins and press **Add from a file**.
 3. If you also have the official Stremio app, Android may open `stremio://` links there. To have addon installs and plugin sign-ins come back to this app, use **Open links in this app** in Settings, General.
 
-More in [docs/how-it-works.md](docs/how-it-works.md), [docs/obtainium.md](docs/obtainium.md), [docs/plugins.md](docs/plugins.md) (for plugin and theme authors) and [docs/troubleshooting.md](docs/troubleshooting.md).
+## More to read
+
+- [Troubleshooting](docs/troubleshooting.md): when something doesn't work.
+- [Obtainium](docs/obtainium.md): installing and updating, step by step.
+- [Controllers](docs/controllers.md): what the buttons do on a TV, a phone or a tablet.
+- [How it works](docs/how-it-works.md): what runs where, and how the parts fit together.
+- [Plugins and themes on Android](docs/plugins.md): for their authors.
 
 ## What's different from the desktop
 
-- Not there: controller support, mpv shaders and `mpv.conf`, seek bar thumbnails, audio output modes, custom subtitle fonts, Discord activity, and Stremio Enhanced's own updater (this app has its own).
-- Plugins can't open the plugins folder in a file manager. **Add from a file** takes its place.
+These parts of Stremio Enhanced aren't in this app:
+
+- **Upscaling shaders** such as Anime4K: small programs that the graphics chip runs on every frame to make a low-resolution video look sharper.
+- **Smooth motion,** which blends frames together on fast screens.
+- **Audio modes:** Night Mode makes loud scenes quieter and whispers louder, and Dialogue Boost lifts the voices.
+- **Previews on the seek bar,** and the overlay with playback statistics.
+- **Your own subtitle font,** and settings of your own in `mpv.conf`.
+- **Its controller settings,** with buttons you can reassign. [Controllers](docs/controllers.md) work, with fixed buttons.
+- **Discord activity.**
+
+The app has its own updates instead of Stremio Enhanced's. There's no plugins folder to open: **Add from a file** takes its place.
 
 ## Building
 

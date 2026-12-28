@@ -20,6 +20,8 @@
 
 **A plugin doesn't work or looks wrong.** Turn it off and on again, then restart the app. Some plugins are made for a wide screen and a mouse: tell the plugin's author, and mention that you use Android.
 
+**A controller does nothing.** On a phone or tablet, turn on **Enable gamepad support** in Stremio's Settings, Interface. On a TV it works without a setting. See [Controllers](controllers.md).
+
 **Something broke after Stremio changed.** Stremio updates its page by itself. In Settings, Updates (under Stremio Enhanced), pick an earlier one under **Stremio's version**, and please open an issue. Go back to **Newest** once it's fixed.
 
 **Something else.** Open an issue. Settings, General, **Export log** makes a log for it. Addresses are taken out, but look through it before you post it.
