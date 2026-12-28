@@ -29,6 +29,7 @@ import { setChapterMarkersEnabledState, setupChapterMarkers } from "@enhanced/pr
 import { installStremioToastBridge } from "@enhanced/preload/ui/stremioToastBridge";
 import { boot, connected } from "./native";
 import { prefs } from "./host/prefs";
+import { checkPageVersion } from "./settings/pageVersion";
 import { checkClientUpdate } from "./settings/updates";
 
 function start() {
@@ -83,6 +84,7 @@ function start() {
         setupChapterMarkers();
         loadEnabledPlugins();
         checkSettings();
+        void checkPageVersion();
         window.addEventListener("hashchange", () => { checkSettings(); ensureBridgeVideo(); });
         window.addEventListener("popstate", () => ensureBridgeVideo());
         if (localStorage.getItem(STORAGE_KEYS.CHECK_UPDATES_ON_STARTUP) === "true") void checkClientUpdate();

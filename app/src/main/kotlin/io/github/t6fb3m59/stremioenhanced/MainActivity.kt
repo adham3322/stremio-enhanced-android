@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
     private lateinit var http: NativeHttp
     private lateinit var files: AppFiles
     private lateinit var server: ServerControl
+    private lateinit var versions: PageVersions
     private lateinit var session: MediaSession
     private lateinit var audio: AudioManager
     private var ready = false   // everything above is there
@@ -135,10 +136,11 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
         audio = getSystemService(AudioManager::class.java)
         player = MpvPlayer(this) { onPlayer(it) }
         root.addView(SurfaceView(this).apply { holder.addCallback(player) }, MATCH_PARENT, MATCH_PARENT)
-        web = StremioPage(this, this)
+        versions = PageVersions(filesDir.resolve("page"))
+        web = StremioPage(this, versions, this)
         root.addView(web, MATCH_PARENT, MATCH_PARENT)
         http = NativeHttp(web.settings.userAgentString)
-        bridge = WebBridge(web, files, ::onPage)
+        bridge = WebBridge(web, files, versions, ::onPage)
         server = ServerControl(this) { bridge.event("server", it) }
         session = createSession()
         ContextCompat.registerReceiver(this, unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
@@ -195,6 +197,14 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
             "server.enable" -> server.enable(a.getBoolean(0))
             "server.updates" -> server.setUpdates(a.getBoolean(0))
             "server.restart" -> server.restart()
+            "page.versions" -> return inBackground(reply) {
+                JSONArray(versions.releases().map { JSONObject().put("version", it.version).put("date", it.date) })
+            }
+            "page.download" -> return inBackground(reply) {
+                versions.download(a.getString(0)) { runOnUiThread { bridge.event("pageDownload", JSONObject().put("progress", it)) } }
+                true
+            }
+            "page.use" -> { versions.use(a.getString(0).ifEmpty { null }); bridge.refresh(); web.loadUrl(HOME) }
             "ui.open" -> openOutside(a.getString(0))
             "ui.quit" -> moveTaskToBack(true)
             "ui.pickMod" -> pickMod()
@@ -415,6 +425,13 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
 
     private fun modAdded(name: String = "", error: String? = null) =
         bridge.event("modAdded", JSONObject().put("name", name).putOpt("error", error))
+
+    private fun inBackground(reply: WebBridge.Reply, work: () -> Any) {
+        thread {
+            val result = runCatching(work)
+            reply.send(result.getOrNull(), result.exceptionOrNull()?.let { it.message ?: "It didn't work" })
+        }
+    }
 
     private fun shareLog(reply: WebBridge.Reply) {
         thread {

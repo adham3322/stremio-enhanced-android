@@ -8,7 +8,7 @@ Report security issues as normal [GitHub issues](../../issues) on this repositor
 
 - **Stremio:** the app shows `web.stremio.com`, so Stremio sees what it sees in a browser. Your account, library and addons go through Stremio's page as usual.
 - **Your addons, and the video sources you pick.** They see your IP address, as on any device.
-- **GitHub:** the marketplace list, plugins and themes you install, their update checks, and the check for new versions of this app. Nothing about you is sent along.
+- **GitHub:** the marketplace list, plugins and themes you install, their update checks, and the check for new versions of this app. If you pick an earlier version of Stremio, its files come from Stremio's repository there. Nothing about you is sent along.
 - **Stremio's download server,** if you turn on torrents: for the streaming server and its updates. Once a day while the server is in use, the app reads the current version number from Stremio's repository on GitHub. **Keep the server up to date** turns both the check and the updates off.
 - **Plugins** connect to wherever they want. Their own pages say where.
 
@@ -30,7 +30,7 @@ Stremio Enhanced's own limits on plugins apply here too: which commands the vide
 ## On the phone
 
 - Everything is in the app's private storage and left out of Android's backups.
-- Unencrypted `http` is allowed, because streaming servers and streams on home networks often use it. Stremio itself is always loaded over HTTPS.
+- Unencrypted `http` is allowed, because streaming servers and streams on home networks often use it. Stremio itself is always loaded over HTTPS. An earlier version you picked gets no fixes from Stremio, so go back to **Newest** when you can.
 - The log you can share has addresses, IPs and keys taken out. Still, look through it before you post it.
 
 ## Releases

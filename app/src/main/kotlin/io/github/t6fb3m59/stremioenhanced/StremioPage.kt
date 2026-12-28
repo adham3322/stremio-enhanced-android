@@ -8,6 +8,8 @@ import android.net.Uri
 import android.os.Message
 import android.view.View
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.ServiceWorkerClient
+import android.webkit.ServiceWorkerController
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -18,7 +20,7 @@ import android.webkit.WebViewClient
 
 /** The web view with Stremio's page. What it can't do by itself goes to [host]. */
 @SuppressLint("SetJavaScriptEnabled", "ViewConstructor")
-class StremioPage(context: Context, private val host: Host) : WebView(context) {
+class StremioPage(context: Context, private val versions: PageVersions, private val host: Host) : WebView(context) {
     interface Host {
         fun onLoading()
         fun onLoaded()
@@ -49,6 +51,9 @@ class StremioPage(context: Context, private val host: Host) : WebView(context) {
             // streaming servers on the home network are plain http
             mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
         }
+        ServiceWorkerController.getInstance().setServiceWorkerClient(object : ServiceWorkerClient() {
+            override fun shouldInterceptRequest(request: WebResourceRequest) = versions.answerWorker(request)
+        })
         webViewClient = PageClient()
         webChromeClient = ChromeClient()
     }
@@ -59,6 +64,7 @@ class StremioPage(context: Context, private val host: Host) : WebView(context) {
             host.openOutside(request.url.toString())
             return true
         }
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) = versions.answer(request)
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) = host.onLoading()
         override fun onPageFinished(view: WebView, url: String) = host.onLoaded()
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {

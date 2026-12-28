@@ -1,6 +1,6 @@
 // The channel to the app (WebBridge.kt): calls with replies, and events
 type Port = { postMessage(message: string): void; onmessage: ((e: { data: string }) => void) | null };
-export interface AppInfo { version: string; server: string; tests?: boolean; device: "phone" | "tablet" | "tv" }
+export interface AppInfo { version: string; server: string; tests?: boolean; device: "phone" | "tablet" | "tv"; page?: string }
 
 const w = window as any;
 const port: Port | undefined = w.__enhancedNative;

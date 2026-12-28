@@ -12,6 +12,12 @@ On desktop, Stremio Enhanced is an Electron app: part of it runs inside Stremio'
 
 So plugins find the same `StremioEnhancedAPI`, the same settings page and the same marketplace. When a plugin asks for something Android can't do, it gets an empty answer instead of an error.
 
+## Stremio's version
+
+The page comes straight from `web.stremio.com`, so it's always the newest. Stremio also publishes each version's files on [GitHub](https://github.com/Stremio/stremio-web/releases). When you pick a version in Settings, Updates (under Stremio Enhanced), the app downloads those files, checks them against the SHA-256 GitHub lists, and answers the page's requests with them (`PageVersions.kt`). The address stays the same, so your sign-in, settings and plugins do too.
+
+Versions before 6.1.3 aren't offered: they can't read what newer ones have saved. The same can happen again with a later Stremio update. If a version doesn't come up within half a minute, the app goes back to the newest and tells you.
+
 ## Playback
 
 Stremio's page has a player for its desktop app, where the video is drawn by mpv outside the page. Stremio Enhanced makes the page use that player, and this app answers its mpv commands with libmpv. This is also why Stremio's page is given the address of a streaming server when there is none: its desktop player won't start without one. Direct and debrid links don't go through it.
@@ -20,7 +26,7 @@ mpv uses the phone's hardware decoder and falls back to software by itself. If a
 
 When the connection drops, mpv gives up on the file. The app then opens it again where it was, as soon as the phone has a network again. If the phone is online and the stream still can't be reached, it tries for about a minute. Switching between Wi-Fi and mobile data works the same way.
 
-Stremio's player expects a mouse, where a click pauses and a double click goes full screen. On phones and tablets the app handles touches on the picture itself (`web/src/touch.ts`) and passes them on as what Stremio understands: its own play button, its arrow keys for skipping, and a held mouse button for double speed.
+Stremio's player expects a mouse, where a click pauses and a double click goes full screen. On phones and tablets the app handles touches on the picture itself (`web/src/touch.ts`) and passes them on as what Stremio understands: its own play button, its arrow keys for skipping (also from the two buttons beside play), and a held mouse button for double speed.
 
 Pausing from outside the page (lock screen, headset, picture-in-picture, unplugged headphones, a call) goes through Stremio's own controls, so plugins such as StremioSync see it.
 

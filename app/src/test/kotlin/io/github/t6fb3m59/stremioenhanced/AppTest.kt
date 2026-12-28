@@ -7,7 +7,11 @@ import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 class AppTest {
     @get:Rule val folder = TemporaryFolder()
@@ -112,5 +116,27 @@ class AppTest {
         assertEquals(PlayerLink.Film("http://127.0.0.1:11480/abc/0", null), any)
         for (bad in listOf("intent://x/a#Intent;type=text/html;scheme=https;end", "intent://x/a#Intent;type=video;scheme=file;end",
             "intent://x/a#Intent;type=video;scheme=https;package=a/b;end", "intent:#Intent;component=a.b/.C;end", "https://x/a")) assertNull(bad, PlayerLink.parse(bad))
+    }
+
+    @Test fun pageReleases() {
+        val hash = "a".repeat(64)
+        fun release(tag: String, digest: String = "sha256:$hash", from: String = "https://github.com/Stremio/stremio-web/releases/download/$tag") =
+            """{"tag_name":"$tag","prerelease":false,"draft":false,"published_at":"2026-12-17T15:00:00Z",
+               "assets":[{"name":"stremio-web.zip","digest":"$digest","browser_download_url":"$from/stremio-web.zip"}]}"""
+        val list = listOf(release("v6.3.2"), release("v6.1.3"), release("v5.2.0"), release("v6.4.0-beta.1"), release("v6.3.1", digest = ""),
+            release("v6.3.0", from = "https://evil.example")).joinToString(",", "[", "]")
+        assertEquals(listOf("6.3.2", "6.1.3"), PageVersions.parse(list).map { it.version })
+        assertEquals(hash, PageVersions.parse(list)[0].sha256)
+    }
+
+    @Test fun pageFilesStayInTheirFolder() {
+        fun zip(vararg names: String) = ByteArrayOutputStream().also { out ->
+            ZipOutputStream(out).use { z -> names.forEach { z.putNextEntry(ZipEntry(it)); z.write(1); z.closeEntry() } }
+        }.toByteArray().inputStream()
+        val to = File(folder.root, "page")
+        PageVersions.unpack(zip("build/index.html", "build/abc/scripts/main.js", "build/abc/scripts/main.js.map"), to)
+        assertEquals(setOf("index.html", "main.js"), to.walk().filter { it.isFile }.map { it.name }.toSet())
+        assertThrows(IOException::class.java) { PageVersions.unpack(zip("build/../../outside.js"), to) }
+        assertFalse(File(folder.root.parentFile, "outside.js").exists())
     }
 }

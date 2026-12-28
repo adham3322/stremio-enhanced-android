@@ -4,6 +4,7 @@ import Helpers from "@enhanced/utils/Helpers";
 import { boot, tell } from "../native";
 import { showMessage } from "../host/dialog";
 import { isNewer } from "../host/values";
+import { createVersionOption } from "./pageVersion";
 
 const REPO = "t6fb3m59/stremio-enhanced-android";
 export const renderPatchNotesMarkdown = (s = "") => Helpers.escapeHtml(s);
@@ -43,4 +44,5 @@ export function buildUpdatesCategoryContent(category: HTMLElement): void {
         id: "checkforupdatesonstartup", label: "Check when the app starts", checked: localStorage.getItem(STORAGE_KEYS.CHECK_UPDATES_ON_STARTUP) === "true",
         onChange: (v: boolean) => localStorage.setItem(STORAGE_KEYS.CHECK_UPDATES_ON_STARTUP, String(v)),
     }).row);
+    category.appendChild(createVersionOption());
 }
