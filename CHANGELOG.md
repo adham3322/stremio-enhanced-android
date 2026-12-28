@@ -25,6 +25,7 @@ Fixed:
 - Plugins hear about it when the sound is muted or unmuted.
 - Pausing from the lock screen, a headset or picture-in-picture works in a StremioSync room: it goes through Stremio's own controls, so plugins see it.
 - With background sound off, a plugin can't start the film again after you leave the app.
+- Plugin settings with a list or a text box are readable on a phone: the box goes under its description.
 - The home page no longer warns that the streaming server is missing while it's switched off. The warning still shows when the server fails, or when another computer's server doesn't answer.
 
 ## 0.1.0-beta.1 (2026-12-28)

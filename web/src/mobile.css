@@ -4,6 +4,15 @@
     .enhanced-columns-toggle-btn, .enhanced-width-toggle-btn { display: none !important; }
     .enhanced-toolbar-row:not(:has(button:not(.enhanced-icon-button))) { display: none !important; }
 }
+/* a list or text box goes under its description; next to it, the text gets one word per line */
+@media (max-width: 640px) {
+    .enhanced-option:has(select, input) { flex-direction: column; align-items: stretch !important; gap: 0.75rem; }
+    .enhanced-option:has(select, input) > .enhanced-option-heading { flex: none; }
+    .enhanced-option :is(select, input:not([type="checkbox"], [type="radio"])) { width: 100% !important; min-width: 0 !important; }
+    .enhanced-option :is(select, .enhanced-input, .enhanced-text-input) { height: 48px; }
+    .enhanced-option-content:has(input) > *, .enhanced-option-input-group { flex: 1 1 auto; min-width: 0; }
+    .enhanced-modal-dialog .enhanced-modal-body { padding: 16px; }
+}
 /* only the video shows in the small window */
 html.enhanced-android-pip body > * { visibility: hidden !important; }
 /* mpv draws under the page: upstream's own canvas would cover it */
