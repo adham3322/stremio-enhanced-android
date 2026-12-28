@@ -28,6 +28,7 @@ A tablet is Android with a lot of room, and a desktop window can be narrow. So f
 - `@media (hover: none)`: a touch screen. Whatever only shows on hover can't be reached. Fingers need targets of about 44 pixels. Holding a finger down fires `contextmenu`, so right-click menus work as they are.
 - In the player, the app handles taps on the picture itself: they show the controls, skip or speed up, and a `click` listener on the video doesn't hear them. A `mousedown` still arrives, and so does everything on your own elements.
 - Keep the middle of the player and the top right corner free: play, the skip buttons and the next episode are there. The bottom right, above the seek bar, has room.
+- In the player, the keyboard covers more than half of a phone on its side. The app moves your panel up so the text field stays in sight, if the panel or something around it has `position: fixed`. Everything else stays where it is, and the window keeps its size.
 - Text fields with less than 16 pixels of text are hard to read and to hit.
 
 Use the platform for what the app does differently: there are no files to open in a file manager, no window to resize, and no keyboard shortcuts.

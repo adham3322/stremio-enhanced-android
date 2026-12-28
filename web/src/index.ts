@@ -4,6 +4,7 @@ import { setupCore } from "./host/core";
 import { setupDevice } from "./host/device";
 import { setupFetch } from "./host/fetch";
 import { setupMpv } from "./host/mpv";
+import { setupKeyboard } from "./keyboard";
 import { setupLogo } from "./logo";
 import { adaptSettings, setupMobile } from "./mobile";
 import { setupRescue } from "./rescue";
@@ -74,6 +75,7 @@ function start() {
         void installStremioToastBridge();
         initializeUserSettings();
         setupMobile();
+        setupKeyboard();
         setupSearch();
         reloadServer();
         applyUserTheme();

@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
     private var pipAllowed = true
     private var background = false
     private var active = false      // a file is loaded
+    private var covered = 0         // pixels of the page under the keyboard
     private var small = false       // in the small window, or on the way there
     private var forced: Boolean? = null   // the full screen button, until the player opens or closes
 
@@ -127,12 +128,14 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
         root = FrameLayout(this)
         setContentView(root)
         root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (ready && !isInPictureInPictureMode) updatePip() }
-        // the page stays clear of the system bars and the keyboard; the player uses the whole screen
+        // the page stays clear of the system bars and the keyboard; the player uses the whole screen, and the page
+        // makes room for the keyboard itself (web/src/keyboard.ts)
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime())
-            if (inPlayer || isInPictureInPictureMode) v.setPadding(0, 0, 0, keyboard.bottom)
-            else v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, keyboard.bottom))
+            val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+            val whole = inPlayer || isInPictureInPictureMode
+            if (whole) v.setPadding(0, 0, 0, 0) else v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, keyboard))
+            coverPage(if (whole) keyboard else 0)
             WindowInsetsCompat.CONSUMED
         }
         if (WebView.getCurrentWebViewPackage() == null || !WebBridge.supported) {
@@ -353,6 +356,12 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
         requestedOrientation = if (turn) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         ViewCompat.requestApplyInsets(root)
         updatePip()
+    }
+
+    private fun coverPage(height: Int) {
+        if (!ready || height == covered) return
+        covered = height
+        bridge.event("keyboard", JSONObject().put("height", height))
     }
 
     private fun canPip() = packageManager.hasSystemFeature("android.software.picture_in_picture")
