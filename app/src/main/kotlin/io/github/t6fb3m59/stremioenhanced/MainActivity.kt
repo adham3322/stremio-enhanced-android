@@ -12,6 +12,7 @@ import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.icu.util.ULocale
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -54,9 +55,9 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import kotlin.concurrent.thread
 import org.json.JSONArray
 import org.json.JSONObject
-import kotlin.concurrent.thread
 
 /** One screen: mpv's picture, with Stremio's page on top of it. */
 class MainActivity : ComponentActivity() {
@@ -245,9 +246,16 @@ class MainActivity : ComponentActivity() {
                 val clip = getSystemService(ClipboardManager::class.java).primaryClip
                 return reply.send(clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString() ?: "", null)
             }
+            "ui.searchWord" -> return reply.send(searchWord(a.getString(0)), null)
             else -> return reply.send(null, "Unknown call: $method")
         }
         reply.send(true, null)
+    }
+
+    // Android's own "Search" in Stremio's language, which comes as "eng" or "pt-BR"
+    private fun searchWord(language: String): String {
+        val config = Configuration(resources.configuration).apply { setLocale(ULocale.forLanguageTag(language).let { ULocale(it.name).toLocale() }) }
+        return createConfigurationContext(config).getString(android.R.string.search_go)
     }
 
     // a plugin may only read the clipboard, or bring up the share menu, right after you touch the screen

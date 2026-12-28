@@ -6,6 +6,7 @@ import { setupFetch } from "./host/fetch";
 import { setupMpv } from "./host/mpv";
 import { setupLogo } from "./logo";
 import { adaptSettings, setupMobile } from "./mobile";
+import { setupSearch } from "./search";
 import { contextBridge, webFrame } from "./shims/electron";
 import { STORAGE_KEYS } from "@enhanced/constants/index";
 import { alertAPI } from "@enhanced/preload/api/alert";
@@ -61,6 +62,7 @@ function start() {
         void installStremioToastBridge();
         initializeUserSettings();
         setupMobile();
+        setupSearch();
         reloadServer();
         applyUserTheme();
         setupTransparencyBridge();
