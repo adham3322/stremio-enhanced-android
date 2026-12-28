@@ -75,4 +75,33 @@ class AppTest {
         assertEquals(set, MpvRules.SET)
         assertEquals(set + names("const ALLOWED_READ_ONLY_PROPERTIES", "]);"), MpvRules.READ)
     }
+
+    @Test fun serverVersions() {
+        assertEquals("4.25.2", ServerScript.versionOf("https://dl.strem.io/server/v4.25.2/desktop/server.js\n"))
+        for (bad in listOf("", "4.25.2", "http://dl.strem.io/server/v4.25.2/desktop/server.js", "https://dl.strem.io/server/v4.25.2/../x/desktop/server.js",
+            "https://evil.example/server/v4.25.2/desktop/server.js")) assertNull(bad, ServerScript.versionOf(bad))
+        assertEquals(true, ServerScript.older("4.9.0", "4.10.0"))
+        assertFalse(ServerScript.older("4.10.0", "4.10.0"))
+        assertFalse(ServerScript.older("5.0.0", "4.99.9"))
+    }
+
+    @Test fun brokenServerUpdateGoesBack() {
+        fun put(where: String, version: String) = File(folder.root, where).run {
+            mkdirs(); File(this, "server.js").writeText(version); File(this, "version").writeText(version)
+        }
+        val script = ServerScript(folder.root)
+        assertFalse(script.ready)
+        put(".", ServerScript.VERSION); script.markWorking()
+        put("next", "99.0.0"); script.useNext()
+        assertEquals("99.0.0", script.installed)
+        assertNull(script.waiting)
+        assertFalse(script.proven)
+        assertEquals(true, script.reject())
+        assertEquals(ServerScript.VERSION, script.installed)
+        assertEquals(ServerScript.VERSION, File(folder.root, "server.js").readText())
+        assertEquals(true, script.proven)
+        assertFalse(script.reject())   // the app's own version stays
+        put(".", "1.0.0")
+        assertFalse(script.ready)
+    }
 }

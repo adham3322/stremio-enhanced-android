@@ -85,4 +85,4 @@ Licensed under the Apache License, Version 2.0: https://www.apache.org/licenses/
 
 ------------------------------------------------------------------------------
 Not included: Stremio's streaming server (server.js) is closed source. The app downloads it from
-Stremio when the user turns it on. It is not part of this repository or of the APK.
+Stremio when the user turns it on, and keeps it up to date. It is not part of this repository or of the APK.

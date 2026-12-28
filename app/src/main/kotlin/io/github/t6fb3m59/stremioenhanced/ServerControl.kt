@@ -7,6 +7,7 @@ import android.content.ServiceConnection
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.util.Log
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -27,21 +28,32 @@ class ServerControl(private val context: Context, private val changed: (JSONObje
     private var progress = 0
 
     val enabled get() = settings.getBoolean("server", false)
+    private val updates get() = settings.getBoolean("serverUpdates", true)
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, service: IBinder) {}
         // the process died: Android starts it again by itself
         override fun onServiceDisconnected(name: ComponentName) {
-            if (++deaths > 3) { stop(); update("failed", "it keeps stopping. Export the log from General and report it") } else waitUntilUp()
+            // an update that never worked gets one try
+            val tries = if (script.proven || script.installed == ServerScript.VERSION) 3 else 0
+            if (++deaths <= tries) return waitUntilUp()
+            stop()
+            if (!goBack()) update("failed", "it keeps stopping. Export the log from General and report it")
         }
     }
 
     fun status(): JSONObject = JSONObject().put("enabled", enabled).put("state", state).put("error", error)
-        .put("version", ServerScript.VERSION).put("progress", progress)
+        .put("version", script.installed ?: ServerScript.VERSION).put("progress", progress)
+        .put("updates", updates).put("next", script.waiting ?: "")
 
     fun enable(on: Boolean) {
         settings.edit().putBoolean("server", on).apply()
         if (on) start() else { stop(); update("off") }
+    }
+
+    fun setUpdates(on: Boolean) {
+        settings.edit().putBoolean("serverUpdates", on).remove("serverChecked").apply()
+        if (on) { if (state == "running") lookForUpdate() } else worker.execute { if (!updates) script.dropNext(); main.post { changed(status()) } }
     }
 
     fun restart() { if (enabled) { stop(); start() } }
@@ -50,12 +62,18 @@ class ServerControl(private val context: Context, private val changed: (JSONObje
         if (!enabled || bound || state == "downloading") return
         deaths = 0
         val mine = ++run
-        if (script.ready) return bind(mine)
+        if (script.ready) {
+            runCatching { if (updates) script.useNext() }.onFailure { Log.w("server", "update not used: ${it.message}") }
+            if (script.ready) return bind(mine)
+        }
         progress = 0
         update("downloading")
         worker.execute {
             val failure = runCatching {
-                script.download { p -> main.post { if (run == mine && p != progress) { progress = p; update("downloading") } } }
+                val show = { p: Int -> main.post { if (run == mine && p != progress) { progress = p; update("downloading") } }; Unit }
+                val newest = if (updates) runCatching { script.newest() }.getOrNull() else null
+                if (newest == null || runCatching { script.download(newest, show) }.isFailure) script.download(ServerScript.VERSION, show)
+                script.useNext()
             }.exceptionOrNull()
             main.post {
                 if (run != mine) return@post
@@ -83,7 +101,35 @@ class ServerControl(private val context: Context, private val changed: (JSONObje
             val end = System.currentTimeMillis() + 40_000
             var up = false
             while (!up && run == mine && System.currentTimeMillis() < end) { up = answers(); if (!up) Thread.sleep(250) }
-            main.post { if (run == mine) if (up) update("running") else { stop(); update("failed", "it didn't answer") } }
+            main.post {
+                if (run != mine) return@post
+                if (up) { script.markWorking(); update("running"); return@post lookForUpdate() }
+                stop()
+                if (script.proven || !goBack()) update("failed", "it didn't answer")
+            }
+        }
+    }
+
+    /** An update that doesn't work here makes way for the version before it. */
+    private fun goBack(): Boolean {
+        val version = script.installed
+        if (!runCatching { script.reject() }.getOrDefault(false)) return false
+        Log.w("server", "$version doesn't work here, going back")
+        start()
+        return true
+    }
+
+    // once a day. It's used from the next start, so nothing stops while a film plays
+    private fun lookForUpdate() {
+        if (!updates || System.currentTimeMillis() - settings.getLong("serverChecked", 0) in 0..DAY) return
+        worker.execute {
+            runCatching {
+                val newest = script.newest()
+                if (newest != null && newest != script.waiting) script.download(newest) {}
+                if (!updates) script.dropNext()
+                settings.edit().putLong("serverChecked", System.currentTimeMillis()).apply()
+            }.onFailure { Log.w("server", "no update: ${it.message}") }
+            main.post { changed(status()) }
         }
     }
 
@@ -96,5 +142,8 @@ class ServerControl(private val context: Context, private val changed: (JSONObje
     private fun update(newState: String, why: String = "") { state = newState; error = why; changed(status()) }
 
     // not the usual 11470: Stremio's own app may hold it
-    companion object { const val ADDRESS = "http://127.0.0.1:11480" }
+    companion object {
+        const val ADDRESS = "http://127.0.0.1:11480"
+        private const val DAY = 24 * 60 * 60 * 1000L
+    }
 }

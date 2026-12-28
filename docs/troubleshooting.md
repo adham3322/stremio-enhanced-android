@@ -8,7 +8,7 @@
 
 **"Streaming server is not available".** You see this when you open a torrent while torrents are off, when the phone's server failed, or when another computer's server doesn't answer. Debrid and direct links play without it. For torrents, turn on **Play torrents on this device** in Settings, Streaming Server.
 
-**The streaming server shows "Stopped".** Press **Restart** next to it. If it says the file isn't the one this version was made for, update the app.
+**The streaming server shows "Stopped".** Press **Restart** next to it. If it says the file isn't the one this version of the app was made for, update the app.
 
 **Sound but no picture, wrong colors, or stutter.** Set the decoder to software in Settings, Player (under Stremio Enhanced), and play the video again. If that helps, please open an issue with your phone's model.
 

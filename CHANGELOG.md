@@ -4,9 +4,13 @@ All notable changes to this project are listed here. Versions follow [SemVer](ht
 
 ## Unreleased
 
+Added:
+
+- Torrents: Stremio's streaming server keeps itself up to date, and goes back to the version before if an update doesn't work. You can turn that off with **Keep the server up to date** in Settings, Streaming Server.
+
 Changed:
 
-- Torrents: Stremio's streaming server 4.22.0. The app downloads it again the next time it starts the server.
+- Torrents: Stremio's streaming server 4.25.2. The app downloads it the next time it starts the server.
 
 Fixed:
 

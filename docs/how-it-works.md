@@ -24,7 +24,9 @@ Pausing from outside the page (lock screen, headset, picture-in-picture, unplugg
 
 ## Torrents
 
-Torrents need Stremio's streaming server, `server.js`. It's made for Node.js, so the app includes Stremio's build of Node for Android. When you turn on **Play torrents on this device**, the app downloads `server.js` from Stremio, checks that it's the exact file this version was made for, and runs it in a process of its own. A crash there doesn't take the app down. The server only listens on the phone itself.
+Torrents need Stremio's streaming server, `server.js`. It's made for Node.js, so the app includes Stremio's build of Node for Android. When you turn on **Play torrents on this device**, the app downloads `server.js` from Stremio and runs it in a process of its own. A crash there doesn't take the app down. The server only listens on the phone itself.
+
+The server keeps itself up to date. Once a day, the app looks up which version Stremio's desktop app uses ([server-url.txt](https://github.com/Stremio/stremio-shell/blob/master/server-url.txt)) and downloads the Android file of the same version. It's used from the next start, so a film never stops for it. If an update doesn't start or keeps crashing, the app goes back to the version before and skips the broken one. Each app version also knows one server version by its SHA-256: that's the fallback, and the one you get with **Keep the server up to date** turned off.
 
 To use a server on another computer, leave this off and put that computer's address in Stremio's own Settings, Streaming.
 

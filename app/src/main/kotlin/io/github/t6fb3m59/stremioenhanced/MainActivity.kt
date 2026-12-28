@@ -193,6 +193,7 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
             "media.metadata" -> setMetadata(a.getJSONObject(0))
             "server.status" -> return reply.send(server.status(), null)
             "server.enable" -> server.enable(a.getBoolean(0))
+            "server.updates" -> server.setUpdates(a.getBoolean(0))
             "server.restart" -> server.restart()
             "ui.open" -> openOutside(a.getString(0))
             "ui.quit" -> moveTaskToBack(true)

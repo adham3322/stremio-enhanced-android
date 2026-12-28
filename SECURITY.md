@@ -9,7 +9,7 @@ Report security issues as normal [GitHub issues](../../issues) on this repositor
 - **Stremio:** the app shows `web.stremio.com`, so Stremio sees what it sees in a browser. Your account, library and addons go through Stremio's page as usual.
 - **Your addons, and the video sources you pick.** They see your IP address, as on any device.
 - **GitHub:** the marketplace list, plugins and themes you install, their update checks, and the check for new versions of this app. Nothing about you is sent along.
-- **Stremio's download server,** once, if you turn on torrents: for the streaming server.
+- **Stremio's download server,** if you turn on torrents: for the streaming server and its updates. Once a day while the server is in use, the app reads the current version number from Stremio's repository on GitHub. **Keep the server up to date** turns both the check and the updates off.
 - **Plugins** connect to wherever they want. Their own pages say where.
 
 There are no analytics and no server of our own.
@@ -22,7 +22,8 @@ Stremio Enhanced's own limits on plugins apply here too: which commands the vide
 
 ## The streaming server
 
-- It's off until you turn it on. Stremio's server is closed source, so the app doesn't ship it: it's downloaded from Stremio over HTTPS, and only runs if its SHA-256 matches the exact file this version was made for.
+- It's off until you turn it on. Stremio's server is closed source, so the app doesn't ship it: it's downloaded over HTTPS, from Stremio's own address only.
+- It updates by itself, to the version Stremio's desktop app uses. Stremio publishes no signatures or hashes, so for updates the app relies on that address and the encrypted connection. The version the app was made with is checked against its SHA-256. To run only that one, turn off **Keep the server up to date** before you turn on torrents.
 - It listens on `127.0.0.1` only, so other devices on your network can't reach it. Other apps on the same phone can.
 - Torrents show your IP address to everyone sharing them, and you upload while you watch. The app says so before you turn it on.
 
