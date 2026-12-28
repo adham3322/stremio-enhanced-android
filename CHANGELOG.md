@@ -2,7 +2,7 @@
 
 All notable changes to this project are listed here. Versions follow [SemVer](https://semver.org); the release notes on GitHub carry the details.
 
-## Unreleased
+## 0.1.0-beta.2 (2026-12-28)
 
 Added:
 
