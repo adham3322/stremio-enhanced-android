@@ -12,7 +12,8 @@ import java.io.File
 
 /** The app's own log, for bug reports. Stream and addon addresses can hold account keys, so every address is taken out. */
 object AppLog {
-    private val ADDRESS = Regex("""\b(?:https?|wss?|stremio|magnet|rtsp|rtmp):[^\s"'<>)\]]+""", RegexOption.IGNORE_CASE)
+    // also inside other addresses, where the colon is %3A or %253A
+    private val ADDRESS = Regex("""\b(?:https?|wss?|stremio|magnet|rtsp|rtmp)(?::|%(?:25)*3A)[^\s"'<>)\]]+""", RegexOption.IGNORE_CASE)
     private val IPV4 = Regex("""\b(?:\d{1,3}\.){3}\d{1,3}\b""")
     private val IPV6 = Regex("""(?<![\w:])(?:[0-9a-f]{1,4}:){3,7}[0-9a-f]{1,4}(?![\w:])|(?<![\w:])(?:[0-9a-f]{1,4}:){1,6}:(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*)?""", RegexOption.IGNORE_CASE)
     private val SECRET = Regex("""(?i)\b(authkey|token|apikey|api_key|password|authorization|bearer|code)(["']?\s*[:=]\s*["']?|\s+)[^\s"',}&]+""")

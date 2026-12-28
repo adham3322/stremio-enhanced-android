@@ -24,9 +24,11 @@ class PlaybackService : Service() {
         val notification = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.notification)
             .setContentTitle(title.ifEmpty { getString(R.string.app_name) }).setContentIntent(open).setStyle(style).setOngoing(true).build()
         if (Build.VERSION.SDK_INT >= 29) startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK) else startForeground(1, notification)
+        if (wanted) foreground = true else stopSelf()
         return START_NOT_STICKY
     }
 
+    override fun onDestroy() { super.onDestroy(); foreground = false }
     override fun onTaskRemoved(rootIntent: Intent?) = stopSelf()
 
     companion object {
@@ -34,7 +36,10 @@ class PlaybackService : Service() {
         // handed over by the activity, which owns the player
         var session: MediaSession.Token? = null
         var title = ""
-        fun start(context: Context) = context.startForegroundService(Intent(context, PlaybackService::class.java))
-        fun stop(context: Context) { context.stopService(Intent(context, PlaybackService::class.java)) }
+        private var wanted = false
+        private var foreground = false
+        fun start(context: Context) { wanted = true; context.startForegroundService(Intent(context, PlaybackService::class.java)) }
+        // Android crashes the app if a service stops before it reached the foreground, so then it stops itself
+        fun stop(context: Context) { wanted = false; if (foreground) context.stopService(Intent(context, PlaybackService::class.java)) }
     }
 }

@@ -1,0 +1,35 @@
+# Security
+
+## Reporting
+
+Report security issues as normal [GitHub issues](../../issues) on this repository (the bug report form, with "Security:" at the start of the title). Include what you found, how to reproduce it, and the app version. Never include stream links, addon addresses or sign-in tokens: with debrid, a link contains your account's key.
+
+## What the app connects to
+
+- **Stremio:** the app shows `web.stremio.com`, so Stremio sees what it sees in a browser. Your account, library and addons go through Stremio's page as usual.
+- **Your addons, and the video sources you pick.** They see your IP address, as on any device.
+- **GitHub:** the marketplace list, plugins and themes you install, their update checks, and the check for new versions of this app. Nothing about you is sent along.
+- **Stremio's download server,** once, if you turn on torrents: for the streaming server.
+- **Plugins** connect to wherever they want. Their own pages say where.
+
+There are no analytics and no server of our own.
+
+## Plugins
+
+A plugin runs inside Stremio's page with the same rights as the page: it can read your Stremio session and make requests to any address. That is how Stremio Enhanced works on desktop too. Only install plugins you trust. On Android they can't reach outside the app: no files, contacts or other apps.
+
+## The streaming server
+
+- It's off until you turn it on. Stremio's server is closed source, so the app doesn't ship it: it's downloaded from Stremio over HTTPS, and only runs if its SHA-256 matches the exact file this version was tested with.
+- It listens on `127.0.0.1` only, so other devices on your network can't reach it. Other apps on the same phone can.
+- Torrents show your IP address to everyone sharing them, and you upload while you watch. The app says so before you turn it on.
+
+## On the phone
+
+- Everything is in the app's private storage and left out of Android's backups.
+- Unencrypted `http` is allowed, because streaming servers and streams on home networks often use it. Stremio itself is always loaded over HTTPS.
+- The log you can share has addresses, IPs and keys taken out. Still, look through it before you post it.
+
+## Releases
+
+Every release is signed with the same key, and Android refuses an update signed with another one. `SHA256SUMS` on the release lists the APKs' checksums.

@@ -1,0 +1,21 @@
+# Troubleshooting
+
+**"App not installed" when updating.** The APK is signed with another key, or it's for another kind of processor. Get it from the [releases page](https://github.com/t6fb3m59/stremio-enhanced-android/releases) and pick the same kind as before (`arm64-v8a` for almost every phone).
+
+**"Android System WebView is too old".** Update Android System WebView in the Play Store. On some phones it's part of Chrome: update that instead.
+
+**A sign-in or addon install opens another Stremio app.** Both apps can open `stremio://` links. Go to Settings, General, **Open links in this app**, and turn the links on there. Turn them off for the other app if Android doesn't let you.
+
+**"Streaming server is not available".** That's normal when torrents are off. Debrid and direct links play without it. For torrents, turn on **Play torrents on this device** in Settings, Server.
+
+**The streaming server shows "Stopped".** Press **Restart** next to it. If it says the file isn't the one this version was tested with, update the app.
+
+**Sound but no picture, wrong colors, or stutter.** Set the decoder to software in Settings, Player, and play the video again. If that helps, please open an issue with your phone's model.
+
+**A video doesn't start.** Try another stream first. If none work, check whether the same stream plays on another device.
+
+**The sound stops when I leave the app.** Turn on **Keep playing in the background** in Settings, Player. If it still stops after a while, turn off battery optimization for the app in Android's settings.
+
+**A plugin doesn't work or looks wrong.** Turn it off and on again, then restart the app. Some plugins are made for a wide screen and a mouse: tell the plugin's author, and mention that you use Android.
+
+**Something else.** Open an issue. Settings, General, **Export log** makes a log for it. Addresses are taken out, but look through it before you post it.

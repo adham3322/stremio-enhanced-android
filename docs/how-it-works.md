@@ -1,0 +1,40 @@
+# How it works
+
+The app is one screen with two layers: mpv's picture at the bottom, and Stremio's web app on top of it, in Android's WebView. While a video plays, the page is transparent where the picture should show.
+
+## Stremio Enhanced inside the page
+
+On desktop, Stremio Enhanced is an Electron app: part of it runs inside Stremio's page, and part of it runs outside with access to files and to mpv. Here:
+
+- **The part inside the page is Stremio Enhanced's own code,** unchanged, from the `vendor/stremio-enhanced` submodule. `web/build.mjs` bundles it into one script, and the WebView runs it before anything else on `web.stremio.com`, and only there.
+- **What it expects from Electron and Node is replaced** by small stand-ins in `web/src/shims`: files, paths, messages between windows.
+- **The part outside is the Android app** in `app/`. The page and the app talk over one message channel, which the WebView only opens for Stremio's address (`web/src/native.ts` and `WebBridge.kt`).
+
+So plugins find the same `StremioEnhancedAPI`, the same settings page and the same marketplace. When a plugin asks for something Android can't do, it gets an empty answer instead of an error.
+
+## Playback
+
+Stremio's page has a player for its desktop app, where the video is drawn by mpv outside the page. Stremio Enhanced makes the page use that player, and this app answers its mpv commands with libmpv. This is also why Stremio's page is given the address of a streaming server when there is none: its desktop player won't start without one. Direct and debrid links don't go through it.
+
+mpv uses the phone's hardware decoder and falls back to software by itself. If a video looks wrong, pick software in Settings, Player.
+
+## Torrents
+
+Torrents need Stremio's streaming server, `server.js`. It's made for Node.js, so the app includes Stremio's build of Node for Android. When you turn on **Play torrents on this device**, the app downloads `server.js` from Stremio, checks that it's the exact file this version was tested with, and runs it in a process of its own. A crash there doesn't take the app down. The server only listens on the phone itself.
+
+To use a server on another computer, leave this off and put that computer's address in Stremio's own Settings, Streaming.
+
+## Files
+
+| What | Where, in the app's private storage |
+|---|---|
+| Plugins and their settings | `files/enhanced/plugins` |
+| Themes | `files/enhanced/themes` |
+| Player settings | `files/enhanced/player-settings.json` |
+| Streaming server | `files/` (only after you turn it on) |
+
+Uninstalling the app removes all of it.
+
+## Updates
+
+The app looks at this repository's releases on GitHub and tells you when there's a newer one. Installing it is up to you. Pre-releases are only offered if you're on one.

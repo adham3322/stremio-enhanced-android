@@ -34,9 +34,9 @@ class AppTest {
     }
 
     @Test fun logsHoldNoAddressesOrKeys() {
-        val text = "opening https://debrid.example/KEY123/file.mkv from 192.168.1.20 and 2001:db8::1 at 12:30:45 authKey: \"abc\" token=xyz"
+        val text = "opening https://debrid.example/KEY123/file.mkv from 192.168.1.20 and 2001:db8::1 GET /opensubHash?videoUrl=https%3A%2F%2Fdebrid.example%2FKEY456%2Fa.mkv or https%253A%252F%252Fd%252FKEY789 at 12:30:45 authKey: \"abc\" token=xyz"
         val clean = AppLog.clean(text)
-        for (secret in listOf("KEY123", "192.168", "2001:db8", "abc", "xyz")) assertFalse(secret, secret in clean)
+        for (secret in listOf("KEY123", "KEY456", "KEY789", "192.168", "2001:db8", "abc", "xyz")) assertFalse(secret, secret in clean)
         assertEquals(true, "12:30:45" in clean)
     }
 }

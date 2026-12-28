@@ -34,7 +34,7 @@ android {
         targetSdk = 36
         versionName = appVersion
         versionCode = versionCodeOf(appVersion)
-        externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_shared", "-DNODE_DIR=${layout.buildDirectory.get()}/node") } }
+        externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_static", "-DNODE_DIR=${layout.buildDirectory.get()}/node") } }
     }
     signingConfigs {
         if (signing != null) create("release") {
@@ -45,8 +45,13 @@ android {
         }
     }
     buildTypes {
-        debug { applicationIdSuffix = ".debug" }
+        debug {
+            applicationIdSuffix = ".debug"
+            buildConfigField("boolean", "PAGE_DEBUGGING", "true")
+        }
         release {
+            // -PpageDebugging: the release build, but its page can be driven by tests. Never for publishing.
+            buildConfigField("boolean", "PAGE_DEBUGGING", "${providers.gradleProperty("pageDebugging").isPresent}")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -56,7 +61,8 @@ android {
     splits { abi { isEnable = true; reset(); include(*abis); isUniversalApk = false } }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }
     sourceSets["main"].jniLibs.directories.add("${layout.buildDirectory.get()}/node/bin")
-    packaging { jniLibs { pickFirsts += "**/libc++_shared.so"; useLegacyPackaging = true } }
+    // the C++ library comes from libmpv, which needs one as new as its own: an older NDK's copy crashes the app
+    packaging { jniLibs { useLegacyPackaging = true } }
     buildFeatures { buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     lint { abortOnError = true; warningsAsErrors = false }

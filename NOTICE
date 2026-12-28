@@ -1,0 +1,88 @@
+Stremio Enhanced Android
+Copyright (C) 2026 LogicalKarma and Stremio Enhanced Android contributors
+Licensed under the GNU Affero General Public License, version 3 or later (see LICENSE).
+
+This project includes work from the projects below, under their own licenses.
+
+------------------------------------------------------------------------------
+Stremio Enhanced (the plugin, theme, marketplace and settings code that runs in the page)
+https://github.com/REVENGE977/stremio-enhanced
+
+MIT License
+
+Copyright 2026 REVENGE977
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+------------------------------------------------------------------------------
+libmpv-android (mpv for Android, with FFmpeg)
+https://github.com/jarnedemeulemeester/libmpv-android
+
+The library's own code is under the MIT License. The compiled libraries in the APK are under the
+GNU General Public License, version 3 or later (https://www.gnu.org/licenses/gpl-3.0.txt), and
+include:
+
+  mpv            GPL-2.0-or-later      https://mpv.io
+  FFmpeg         GPL-3.0-or-later      https://ffmpeg.org
+  libplacebo     LGPL-2.1-or-later     https://code.videolan.org/videolan/libplacebo
+  FriBidi        LGPL-2.1-or-later     https://github.com/fribidi/fribidi
+  libass         ISC                   https://github.com/libass/libass
+  Lua            MIT                   https://www.lua.org
+  curl           curl license          https://curl.se
+  Mbed TLS       Apache-2.0            https://github.com/Mbed-TLS/mbedtls
+  FreeType       FreeType License      https://freetype.org
+  fontconfig     fontconfig license    https://www.freedesktop.org/wiki/Software/fontconfig
+  HarfBuzz       Old MIT               https://github.com/harfbuzz/harfbuzz
+  libunibreak    Zlib                  https://github.com/adah1972/libunibreak
+  dav1d          BSD-2-Clause          https://code.videolan.org/videolan/dav1d
+  libxml2        MIT                   https://gitlab.gnome.org/GNOME/libxml2
+
+Their source code, versions and build scripts are in the libmpv-android repository, at the tag of
+the version named in gradle/libs.versions.toml.
+
+------------------------------------------------------------------------------
+Node.js for Android (runs Stremio's streaming server), built by Stremio from nodejs-mobile
+https://github.com/Stremio/nodejs-mobile
+https://github.com/nodejs-mobile/nodejs-mobile
+
+Node.js is licensed for use as follows:
+
+"""
+Copyright Node.js contributors. All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to
+deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+sell copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+IN THE SOFTWARE.
+"""
+
+Node.js includes other projects under their own licenses, listed in full at
+https://github.com/nodejs/node/blob/v18.20.4/LICENSE
+
+------------------------------------------------------------------------------
+OkHttp and Okio                          https://github.com/square/okhttp
+AndroidX (Activity, WebKit and others)   https://developer.android.com/jetpack/androidx
+Kotlin standard library                  https://kotlinlang.org
+
+Licensed under the Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
+
+------------------------------------------------------------------------------
+Not included: Stremio's streaming server (server.js) is closed source. The app downloads it from
+Stremio when the user turns it on. It is not part of this repository or of the APK.
