@@ -11,6 +11,7 @@ Changed:
 Fixed:
 
 - Many films were drawn slightly too flat, by about 1%, with a few extra rows at the bottom. The size and the edges are right now, and that replaces the earlier fix for the green line under AV1 videos.
+- Tablets: the full screen button works outside the player too, and a film follows how you hold the tablet. The landscape setting, which Android ignores there, is gone from tablets.
 - Settings: a section opens at its top, and what you find with the settings search is on the screen.
 - A page opened by a plugin could close the whole app if it crashed.
 

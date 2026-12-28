@@ -41,10 +41,9 @@ class WebBridge(private val web: WebView, private val files: AppFiles, private v
         refresh()
     }
 
-    // 600 dp is where Android itself starts to call it a tablet
     private fun device() = when {
         web.context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) -> "tv"
-        web.resources.configuration.smallestScreenWidthDp >= 600 -> "tablet"
+        web.resources.configuration.smallestScreenWidthDp >= TABLET -> "tablet"
         else -> "phone"
     }
 
@@ -72,6 +71,7 @@ class WebBridge(private val web: WebView, private val files: AppFiles, private v
     companion object {
         private const val TAG = "WebBridge"
         private val KEPT = setOf("server")
+        const val TABLET = 600   // dp, as Android itself draws the line
         val ORIGINS = setOf("https://web.stremio.com")
         val supported get() = listOf(WebViewFeature.WEB_MESSAGE_LISTENER, WebViewFeature.DOCUMENT_START_SCRIPT)
             .all(WebViewFeature::isFeatureSupported)

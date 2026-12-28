@@ -1,5 +1,6 @@
 // What a phone needs on top of upstream's page code
 import { boot, on, tell } from "./native";
+import { forgetFullscreen } from "./host/mpv";
 import { onPrefs, prefs } from "./host/prefs";
 import { settingsBuilder } from "@enhanced/preload/ui/settings/settingsBuilder";
 import ExtractMetaData from "@enhanced/utils/ExtractMetaData";
@@ -31,11 +32,13 @@ export function setupMobile() {
     style.textContent = css;
     document.head.appendChild(style);
 
-    let was: string | null = null;
+    let was: string | null = null, wasInPlayer = inPlayer();
     const route = () => {
         const now = JSON.stringify([inPlayer(), prefs.landscape, prefs.pip, prefs.background]);
         if (now === was) return;
         was = now;
+        if (inPlayer() !== wasInPlayer) forgetFullscreen();
+        wasInPlayer = inPlayer();
         tell("player.route", { inPlayer: inPlayer(), landscape: prefs.landscape, pip: prefs.pip, background: prefs.background });
     };
     window.addEventListener("hashchange", route);

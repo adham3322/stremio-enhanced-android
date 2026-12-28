@@ -8,7 +8,7 @@ export function buildPlayerCategoryContent(category: HTMLElement): void {
         category.appendChild(createToggleOption({
             id: `android-${key}`, label, description, checked: prefs[key], onChange: (v: boolean) => setPref(key, v),
         }).row);
-    if (boot.app.device !== "tv") toggle("landscape", "Landscape in the player", "Turn the screen to landscape while something plays.");
+    if (boot.app.device === "phone") toggle("landscape", "Landscape in the player", "Turn the screen to landscape while something plays.");
     toggle("pip", "Picture-in-picture", "Keep playing in a small window when you leave the app.");
     toggle("background", "Keep playing in the background", "Keep the sound going when the app is hidden and picture-in-picture is off or closed.");
     category.appendChild(createToggleOption({

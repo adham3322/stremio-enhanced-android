@@ -122,6 +122,12 @@ function onShellMessage(text: string) {
     else if (method === "quit") tell("ui.quit");
 }
 const sendVisibility = () => emit("win-visibility-changed", { visible: true, visibility: 1, isFullscreen: fullscreen });
+/** The app forgets the full screen button when the player opens or closes, so the button has to as well. */
+export function forgetFullscreen() {
+    if (!fullscreen) return;
+    fullscreen = false;
+    sendVisibility();
+}
 
 let appReady = false;
 let pendingLink: string | null = null;

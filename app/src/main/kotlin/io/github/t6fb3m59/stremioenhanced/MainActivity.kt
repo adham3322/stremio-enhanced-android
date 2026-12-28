@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
     private var pipAllowed = true
     private var background = false
     private var active = false      // a file is loaded
-    private var forced: Boolean? = null   // the player's fullscreen button, until you leave the player
+    private var forced: Boolean? = null   // the full screen button, until the player opens or closes
 
     private var held = false   // left the app with background sound off: nothing in the page may start it again
     private var hasFocus = false
@@ -300,7 +300,7 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
 
     // --- screen
     private fun updateScreen() {
-        val full = inPlayer && forced != false
+        val full = forced ?: inPlayer
         WindowCompat.getInsetsController(window, root).apply {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             if (full) hide(WindowInsetsCompat.Type.systemBars()) else show(WindowInsetsCompat.Type.systemBars())
@@ -309,8 +309,9 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
             layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= 30) WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             else WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
-        requestedOrientation = if (inPlayer && (forced == true || forced == null && landscape)) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        // Android doesn't turn a tablet for an app: it would only make the app smaller
+        val turn = inPlayer && (forced ?: landscape) && resources.configuration.smallestScreenWidthDp < WebBridge.TABLET
+        requestedOrientation = if (turn) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         ViewCompat.requestApplyInsets(root)
         updatePip()
     }
