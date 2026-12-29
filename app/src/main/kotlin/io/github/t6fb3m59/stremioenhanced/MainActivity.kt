@@ -284,6 +284,12 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
         if (tv && e.isFromSource(InputDevice.SOURCE_JOYSTICK)) false else super.dispatchGenericMotionEvent(e)
     private val tv by lazy { WebBridge.isTv(this) }
 
+    // a list of choices closed, or another window
+    override fun onWindowFocusChanged(focused: Boolean) {
+        super.onWindowFocusChanged(focused)
+        if (focused && ready) bridge.event("focus", JSONObject())
+    }
+
     // a plugin may only read the clipboard, or bring up the share menu, right after you touch the screen
     override fun onUserInteraction() { super.onUserInteraction(); touchedAt = SystemClock.elapsedRealtime() }
     private fun justTouched() = touchedAt > 0 && SystemClock.elapsedRealtime() - touchedAt < 5000

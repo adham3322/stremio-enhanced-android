@@ -1,6 +1,8 @@
 // Buttons made for a mouse, under a finger: the WebView gives no click after a long press, and leaves what was tapped looking
 // hovered and focused
 
+import { on } from "./native";
+
 const BUTTONS = 'a[href], button, select, summary, label, [role="button"], [tabindex]:not([tabindex="-1"])';
 // a hold means something else in text and on sliders, and a poster may have a menu
 const NOT = 'textarea, [contenteditable], [role="slider"], input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"]), :disabled, [class*="meta-item-link"]';
@@ -121,7 +123,18 @@ function setupHighlights() {
     update();
 }
 
+/** Android's list of choices gives the focus back as a keyboard would: the select would stay highlighted. */
+function setupSelects() {
+    let select: HTMLElement | null = null;
+    const opts = { capture: true, passive: true };
+    window.addEventListener("touchstart", (e) => { select = e.composedPath().find((t) => t instanceof HTMLSelectElement) as HTMLElement ?? null; }, opts);
+    window.addEventListener("keydown", () => { select = null; }, opts);
+    // picking the same one again, or none, is no event for the page
+    on("focus", () => select?.blur());
+}
+
 export function setupTaps() {
     setupLongPresses();
     setupHighlights();
+    setupSelects();
 }
