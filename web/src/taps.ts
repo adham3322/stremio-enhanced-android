@@ -133,8 +133,24 @@ function setupSelects() {
     on("focus", () => select?.blur());
 }
 
+/** Stremio's menu on a poster gives the focus back to the poster's button as it closes: the poster would stay highlighted. */
+function setupPosters() {
+    let touched = false, pressed: EventTarget[] = [];
+    const opts = { capture: true, passive: true };
+    window.addEventListener("touchstart", () => { touched = true; }, opts);
+    window.addEventListener("keydown", (e) => { if (e.isTrusted) touched = false; }, opts);
+    // a tap's own focus comes with these
+    window.addEventListener("mousedown", (e) => { pressed = e.composedPath(); }, opts);
+    window.addEventListener("mouseup", () => { pressed = []; }, opts);
+    window.addEventListener("focusin", (e) => {
+        const t = e.target as HTMLElement;
+        if (touched && !pressed.includes(t) && t.closest?.('[class*="meta-item-container"]')) t.blur();
+    }, opts);
+}
+
 export function setupTaps() {
     setupLongPresses();
     setupHighlights();
     setupSelects();
+    setupPosters();
 }
