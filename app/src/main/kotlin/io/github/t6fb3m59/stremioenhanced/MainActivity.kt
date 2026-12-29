@@ -28,6 +28,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Rational
@@ -157,6 +158,8 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
                 override fun surfaceCreated(holder: SurfaceHolder) { showFilm() }
                 override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
                 override fun surfaceDestroyed(holder: SurfaceHolder) {
+                    // the screen went off: onStop only comes after this, and only a paused film keeps its place
+                    if (!this@MainActivity.background && active && !getSystemService(PowerManager::class.java).isInteractive) player.pause()
                     if (active) lastFrame.keep(holder.surface, holder.surfaceFrame.width(), holder.surfaceFrame.height(), player.filmPart())
                 }
             })

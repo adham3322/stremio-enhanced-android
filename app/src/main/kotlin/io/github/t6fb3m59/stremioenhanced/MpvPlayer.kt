@@ -165,7 +165,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
             hidden = true
             decoded = false
             video = mpv.getPropertyString("vid")?.takeIf { it != "no" } ?: "auto"
-            val stoodAt = mpv.getPropertyString("time-pos")?.takeIf { paused && !pageSeek }
+            val stoodAt = mpv.getPropertyString("time-pos")?.takeIf { mpv.getPropertyString("pause") == "yes" && !pageSeek }
             mpv.setPropertyString("vid", "no")
             mpv.setPropertyString("vo", "null")
             mpv.setOptionString("force-window", "no")
