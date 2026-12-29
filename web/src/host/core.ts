@@ -32,24 +32,40 @@ export async function useOwnServer(core: any): Promise<string> {
     return own;
 }
 
-// no "server is not available" while it's off on purpose
-const AWAY = ["off", "downloading", "starting"];
-export const expectedAway = (state: string, address: string) => address.startsWith(boot.app.server) && AWAY.includes(state);
+// no "server is not available" while it's off on purpose, nor before Stremio has noticed that it's up
+const AWAY = ["", "off", "downloading", "starting"];
+export const expectedAway = (state: string, address: string, noticed = true) =>
+    !address || (address.startsWith(boot.app.server) && (AWAY.includes(state) || (state === "running" && !noticed)));
 
 export function setupCore() {
     let core: any, onEvent: any;
-    let state = "", address = "";
+    let state = "", address = "", noticed = false, patience = 0;
     const show = () => {
-        document.documentElement?.classList.toggle("enhanced-server-away", expectedAway(state, address));
+        document.documentElement?.classList.toggle("enhanced-server-away", expectedAway(state, address, noticed));
         // casting goes through the server, and the phone's own can't: its button would search forever
         document.documentElement?.classList.toggle("enhanced-no-cast", address.startsWith(boot.app.server));
     };
     const check = () => {
         if (!core) return;
-        useOwnServer(core).then((a) => { address = a; show(); }).catch((e) => log.warn(`server address: ${e.message}`));
+        useOwnServer(core).then((a) => { address = a; show(); }).catch((e) => { address ||= "unknown"; show(); log.warn(`server address: ${e.message}`); });
     };
-    on("server", (s) => { state = s.state; show(); });
-    call("server.status").then((s) => { state ||= s.state; show(); }, () => {});
+    const setState = (now: string) => {
+        if (now !== state) {
+            state = now;
+            noticed = false;
+            clearTimeout(patience);
+            // Stremio can't reach it after all: then the warning is right
+            if (now === "running") patience = window.setTimeout(() => { noticed = true; show(); }, 10_000);
+        }
+        show();
+        look();
+    };
+    const look = () => {
+        if (!core || noticed || state !== "running") return;
+        core.getState("streaming_server").then((s: any) => { if (s?.settings?.type === "Ready") { noticed = true; show(); } }, () => {});
+    };
+    on("server", (s) => setState(s.state));
+    call("server.status").then((s) => { if (!state) setState(s.state); }, () => {});
     Object.defineProperty(window, "core", {
         configurable: true, enumerable: true, get: () => core,
         set: (v) => { core = keepServerAddress(v); check(); },
@@ -57,6 +73,6 @@ export function setupCore() {
     // signing out brings the usual address back
     Object.defineProperty(window, "onCoreEvent", {
         configurable: true, enumerable: true, get: () => onEvent,
-        set: (v) => { onEvent = typeof v !== "function" ? v : (e: any) => { v(e); if (e?.name === "NewState" && e.args?.includes?.("ctx")) check(); }; },
+        set: (v) => { onEvent = typeof v !== "function" ? v : (e: any) => { v(e); if (e?.name !== "NewState") return; if (e.args?.includes?.("ctx")) check(); if (e.args?.includes?.("streaming_server")) look(); }; },
     });
 }

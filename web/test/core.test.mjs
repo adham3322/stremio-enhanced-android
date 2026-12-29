@@ -33,5 +33,8 @@ test("the missing server warning shows only when something is wrong", () => {
     assert.equal(expectedAway("failed", own), false);
     assert.equal(expectedAway("running", own), false);
     assert.equal(expectedAway("off", "http://192.0.2.1:11470/"), false);
-    assert.equal(expectedAway("off", ""), false);
+    // not known yet, or not noticed by Stremio yet
+    assert.equal(expectedAway("", ""), true);
+    assert.equal(expectedAway("running", own, false), true);
+    assert.equal(expectedAway("failed", own, false), false);
 });

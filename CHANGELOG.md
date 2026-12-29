@@ -2,6 +2,13 @@
 
 All notable changes to this project are listed here. Versions follow [SemVer](https://semver.org); the release notes on GitHub carry the details.
 
+## Unreleased
+
+Fixed:
+
+- The yellow "streaming server is not available" warning no longer flashes for a moment when the app starts.
+- A film that was playing when the screen turned off stays exactly where it stopped.
+
 ## 0.3.6 (2026-12-29)
 
 Fixed:
