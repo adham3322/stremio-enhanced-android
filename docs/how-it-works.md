@@ -32,6 +32,8 @@ Stremio's player expects a mouse, where a click pauses and a double click goes f
 
 The rest of the page is made for a mouse too. The WebView gives no click after a long press and leaves tapped buttons looking hovered and focused, so on phones and tablets `web/src/taps.ts` clicks after a long press and changes the page's stylesheets to highlight only what is pressed.
 
+Stremio's rows of posters snap to a poster, which in the WebView makes a flick shoot off and stop dead. While a finger drags a row, `web/src/rows.ts` turns the snapping off and moves the row itself: it starts from the finger's speed, slows down evenly and ends at a poster.
+
 The keyboard makes Stremio's pages shorter, but not the player: there the film and the controls keep their size and the keyboard lies over them. Only the sheet or dialog you type in moves up, as far as its text field needs (`web/src/keyboard.ts`).
 
 On a TV, the app moves the focus with the arrows itself (`web/src/tv.ts`). It turns a game controller into a remote before the page sees it (`MainActivity.kt`); on phones and tablets, controllers go to Stremio's own support for them. [Controllers](controllers.md) lists the buttons.

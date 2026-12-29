@@ -2,6 +2,12 @@
 
 All notable changes to this project are listed here. Versions follow [SemVer](https://semver.org); the release notes on GitHub carry the details.
 
+## 0.3.4 (2026-12-29)
+
+Changed:
+
+- Rows of posters keep moving after a flick and slow down evenly, instead of shooting off and stopping dead. Quick flicks add up, a touch stops them, and they still end at a poster.
+
 ## 0.3.3 (2026-12-29)
 
 Fixed:
