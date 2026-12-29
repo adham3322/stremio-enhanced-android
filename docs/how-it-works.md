@@ -24,7 +24,7 @@ Versions before 6.1.3 aren't offered: they can't read what newer ones have saved
 
 Stremio's page has a player for its desktop app, where the video is drawn by mpv outside the page. Stremio Enhanced makes the page use that player, and this app answers its mpv commands with libmpv. This is also why Stremio's page is given the address of a streaming server when there is none: its desktop player won't start without one. Direct and debrid links don't go through it.
 
-mpv uses the device's hardware decoder and falls back to software by itself. Sound goes through Android's AAudio from Android 12L on, because it can really pause: the older outputs drop the sound they hold, and the film jumps ahead. If a video looks wrong, pick software in Settings, Player (under Stremio Enhanced).
+mpv uses the device's hardware decoder and falls back to software by itself. Sound goes through Android's AAudio from Android 12L on. Samsung phones and tablets get the older AudioTrack instead (`olderSound` in `MpvPlayer.kt`): on them AAudio's clock can stop after a skip, and the picture with it. AudioTrack drops the sound it holds when the film pauses, so the app has mpv read that bit again. If a video looks wrong, pick software in Settings, Player (under Stremio Enhanced).
 
 When the connection drops, mpv gives up on the file. The app then opens it again where it was, as soon as the phone has a network again. If the phone is online and the stream still can't be reached, it tries for about a minute. Switching between Wi-Fi and mobile data works the same way.
 

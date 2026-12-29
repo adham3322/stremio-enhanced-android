@@ -37,11 +37,12 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
     private var clockBefore: Clock? = null
     private var stillFor = 0
     private var watchRound = 0   // an older check still under way doesn't count
-    @Volatile private var stuckBefore = false
+    @Volatile private var stillSaid = false
+    @Volatile private var ownSeek = false   // the app's own, see readSoundAgain
+    @Volatile private var pageSeek = false
     private var video = "auto"
     // for trimPadding, on the worker only
     private var aspect = "no"
-    private var cropped = ""
     @Volatile private var described = false
     private val buffers = mutableMapOf<String, Size>()
 
@@ -52,8 +53,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         mapOf(
             "config" to "no", "profile" to "fast", "vo" to "null", "gpu-context" to "android", "opengl-es" to "yes",
             "hwdec" to "mediacodec,mediacodec-copy", "hwdec-codecs" to "h264,hevc,mpeg4,mpeg2video,vp8,vp9,av1",
-            // only aaudio really pauses: the others drop the sound they hold, and the film jumps ahead 0.2 s. Before 12L it's stereo only
-            "ao" to if (Build.VERSION.SDK_INT >= 32) "aaudio,$OLD_SOUND" else OLD_SOUND,
+            "ao" to if (olderSound(Build.MANUFACTURER, Build.VERSION.SDK_INT)) OLD_SOUND else "aaudio,$OLD_SOUND",
             "audio-set-media-role" to "yes", "volume-max" to "200",
             "tls-verify" to "yes", "tls-ca-file" to certs.path,
             "input-default-bindings" to "no", "osc" to "no", "osd-level" to "0", "ytdl" to "no", "load-scripts" to "no",
@@ -77,22 +77,33 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
     } catch (_: RejectedExecutionException) { CompletableFuture.completedFuture(null) }   // the app is closing
 
     fun command(args: Array<String>) { run {
-        if (args.firstOrNull() == "seek") freshSound()
+        if (args.firstOrNull() == "seek") pageSeeks()
         mpv.command(args)
     } }
     fun set(name: String, value: String) {
         if (name == "video-aspect-override") { run { aspect = value }; trimPadding() }
         else run {
-            if (name == "time-pos") freshSound()
+            if (name == "time-pos") pageSeeks()
             mpv.setPropertyString(name, value)
         }
     }
 
     /**
-     * A skip empties the sound output. On Samsung phones aaudio's clock can stop then, and the picture waits for it forever, so
-     * it starts anew instead. Nobody hears it: the sound breaks off for a skip anyway. On the worker only.
+     * The older outputs drop the sound they hold on a pause, and the film would jump ahead by it (0.2 s). The page isn't told of
+     * this seek: it would show its loading screen. A skip under way reads the sound anyway. On the worker only.
      */
-    private fun freshSound() { if (mpv.getPropertyString("current-ao") == "aaudio") mpv.command(arrayOf("ao-reload")) }
+    private fun readSoundAgain() {
+        if (pageSeek) return
+        if (mpv.getPropertyString("current-ao").let { it == null || it == "aaudio" }) return
+        ownSeek = true
+        mpv.command(arrayOf("seek", "0", "relative+exact"))
+    }
+    private fun pageSeeks() {
+        pageSeek = true
+        if (!ownSeek) return
+        ownSeek = false
+        if ("seeking" in observed) reportProperty("seeking", "yes")   // mpv says it only once
+    }
 
     fun pause() = set("pause", "yes")
 
@@ -191,8 +202,6 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         val real = buffers[key]?.takeIf { mpv.getPropertyString("hwdec-current") == "mediacodec" }
         val trim = real?.let { Trim.of(film, it) }
         val crop = trim?.crop ?: ""
-        if (crop != cropped && described && paused) freshSound()   // paused, mpv skips to the same spot for it
-        cropped = crop
         mpv.setPropertyString("file-local-options/video-crop", crop)
         val shape = Trim.aspect(aspect) ?: number("aspect")
         mpv.setPropertyString("video-aspect-override", if (trim == null || shape == null) aspect else "${shape * trim.stretch}")
@@ -207,34 +216,24 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         }
     }
 
-    /**
-     * If aaudio's clock stops all the same (see freshSound), the output starts anew, and the second time in a film the older one
-     * takes over. Checked every second while a film plays.
-     */
+    /** Says so in the log, once per film, if the sound's clock stops and the picture with it: a phone for [olderSound], then. */
     private fun watchClock() { val round = watchRound; run {
         fun number(name: String) = mpv.getPropertyString(name)?.toDoubleOrNull()
         fun yes(name: String) = mpv.getPropertyString(name) == "yes"
         val time = number("time-pos")
         val now = if (time == null || yes("core-idle") || yes("seeking") || yes("paused-for-cache")) null else Clock(time, number("audio-pts"))
+        val output = mpv.getPropertyString("current-ao")
         main.post {
             if (round != watchRound || worker.isShutdown) return@post
             stillFor = if (now != null && clockBefore?.let { abs(now.time - it.time) < STILL } == true) stillFor + 1 else 0
             if (stillFor == 2) {
+                stillSaid = true
                 val sound = now?.audio != null && clockBefore?.audio?.let { abs(now.audio - it) < STILL } == true
-                AppLog.warn("player", "the picture stands still${if (sound) ", and so does the sound's clock" else ""}")
-                if (sound) {
-                    val again = stuckBefore
-                    stuckBefore = true
-                    stillFor = 0
-                    run {
-                        if (!again) freshSound() else if (mpv.getPropertyString("current-ao") == "aaudio") mpv.setPropertyString("ao", OLD_SOUND)
-                        // back to where the picture stopped, or the sound stays silent until it gets there
-                        mpv.command(arrayOf("seek", "${now?.time}", "absolute+exact"))
-                    }
-                }
+                AppLog.warn("player", "the picture stands still${if (sound) ", and so does the sound's clock" else ""} " +
+                    "(${Build.MANUFACTURER} ${Build.MODEL}, sound through $output)")
             }
             clockBefore = now
-            if (time != null && !paused) main.postDelayed(clockCheck, 1000)
+            if (time != null && !paused && !stillSaid) main.postDelayed(clockCheck, 1000)
         }
     } }
 
@@ -243,7 +242,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         watchRound++
         stillFor = 0
         clockBefore = null
-        if (!worker.isShutdown) main.postDelayed(clockCheck, 1000)
+        if (!worker.isShutdown && !stillSaid) main.postDelayed(clockCheck, 1000)
     } }
 
     /** Stremio's HDR label goes by what the decoder said last. */
@@ -255,9 +254,9 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
 
     override fun event(eventId: Int) {
         val type = when (eventId) {
-            MpvEvent.MPV_EVENT_START_FILE -> { hdr = null; described = false; stuckBefore = false; "start" }
+            MpvEvent.MPV_EVENT_START_FILE -> { hdr = null; described = false; stillSaid = false; ownSeek = false; pageSeek = false; "start" }
             MpvEvent.MPV_EVENT_FILE_LOADED -> { twoLayers(); "loaded" }
-            MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> { trimPadding(); describe(); startWatch(); "restart" }
+            MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> { pageSeek = false; trimPadding(); describe(); startWatch(); "restart" }
             else -> return
         }
         report(JSONObject().put("type", type))
@@ -271,6 +270,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
     override fun eventProperty(property: String, value: String) {
         if (property == GAMMA) return keepHdr(value)
         if (hidden && property == "vid") return
+        if (ownSeek && property == "seeking") { if (value == "no") ownSeek = false; return }
         if (property == "hwdec-current") trimPadding()
         if (property == "time-pos") {
             // changes with every frame: the page needs it a few times a second, and at once after a seek
@@ -284,7 +284,10 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
             sentAt = 0
             // where it stopped: no more changes come to tell
             if (!paused) startWatch()
-            else run { mpv.getPropertyString("time-pos")?.let { reportProperty("time-pos", it) } }
+            else run {
+                mpv.getPropertyString("time-pos")?.let { reportProperty("time-pos", it) }
+                readSoundAgain()
+            }
         }
         reportProperty(property, if (property == "video-params") withHdr(value) else value)
     }
@@ -315,11 +318,17 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
 
     private class Clock(val time: Double, val audio: Double?)
 
-    private companion object {
-        const val SUBTITLES = 55
-        const val GAMMA = "video-dec-params/gamma"
-        const val OLD_SOUND = "audiotrack,opensles"
-        const val STILL = 0.05   // seconds
-        val BUFFER_SIZE = Regex("""Texture dimensions changed to (\d+)x(\d+)""")
+    companion object {
+        /**
+         * AAudio can really pause: the older outputs drop the sound they hold. But on Samsung phones its clock can stop after a
+         * skip, and the picture waits for it forever (mpv-android issue 1283). Before 12L it's stereo only.
+         */
+        fun olderSound(maker: String, sdk: Int) = sdk < 32 || maker.equals("samsung", ignoreCase = true)
+
+        private const val SUBTITLES = 55
+        private const val GAMMA = "video-dec-params/gamma"
+        private const val OLD_SOUND = "audiotrack,opensles"
+        private const val STILL = 0.05   // seconds
+        private val BUFFER_SIZE = Regex("""Texture dimensions changed to (\d+)x(\d+)""")
     }
 }

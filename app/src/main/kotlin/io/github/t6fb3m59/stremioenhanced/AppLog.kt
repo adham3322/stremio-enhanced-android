@@ -50,7 +50,7 @@ object AppLog {
         val server = File(context.filesDir, ServerService.LOG).takeIf(File::exists)?.readText().orEmpty()
         val webView = androidx.webkit.WebViewCompat.getCurrentWebViewPackage(context)?.versionName
         val about = "Stremio Enhanced Android ${BuildConfig.VERSION_NAME}, Android ${Build.VERSION.RELEASE}, " +
-            "${Build.SUPPORTED_ABIS.first()}, WebView $webView"
+            "${Build.MANUFACTURER} ${Build.MODEL}, ${Build.SUPPORTED_ABIS.first()}, WebView $webView"
         return File(context.cacheDir, FILE).apply {
             writeText("$about\n\n" + clean(log) + "\n--- streaming server\n" + clean(server))
         }

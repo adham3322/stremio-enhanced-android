@@ -84,6 +84,12 @@ class AppTest {
         assertEquals(11480, ServerControl.choosePort(11480, ports) { false })
     }
 
+    @Test fun samsungGetsTheOlderSound() {
+        assertEquals(true, MpvPlayer.olderSound("samsung", 36))
+        assertFalse(MpvPlayer.olderSound("Google", 36))
+        assertEquals(true, MpvPlayer.olderSound("Google", 31))
+    }
+
     @Test fun paddingIsCutOff() {
         assertNull(Trim.of(Size(1920, 1080), Size(1920, 1080)))
         assertNull(Trim.of(Size(0, 0), Size(1920, 1088)))

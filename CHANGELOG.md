@@ -2,12 +2,19 @@
 
 All notable changes to this project are listed here. Versions follow [SemVer](https://semver.org); the release notes on GitHub carry the details.
 
-## Unreleased
+## 0.3.5 (2026-12-29)
+
+Changed:
+
+- The sound output no longer restarts on skips and after waking, which could make the film wait. Samsung phones and tablets use Android's older sound output instead: with the newer one the picture can stop after a skip.
+- The Valentine's logo has a cleaner heart, and a small one beside the play symbol.
+- The exported log names the phone's model, and says so when the picture stops while the sound's clock does.
 
 Fixed:
 
+- With the older sound output, the film no longer jumps ahead by about 0.2 seconds when you pause.
 - With the app open in a second Android profile too, films could refuse to start, or stream through the other profile's server. Each copy now has a server of its own.
-- In the settings, plugins and options no longer keep a coloured border after a tap.
+- In the settings, plugins, options and lists of choices no longer keep a coloured border after a tap.
 
 ## 0.3.4 (2026-12-29)
 
