@@ -8,6 +8,7 @@ Fixed:
 
 - The yellow "streaming server is not available" warning no longer flashes for a moment when the app starts.
 - A film that was playing when the screen turned off stays exactly where it stopped.
+- With the player upright, Back closes the ⋮ menu and what it opens, instead of leaving the film. The cast button, which can't work with the phone's own server, is hidden there too.
 
 ## 0.3.6 (2026-12-29)
 

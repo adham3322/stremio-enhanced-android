@@ -43,7 +43,11 @@ export function watchPlayer(opened: (box: HTMLElement | null) => void, changed: 
     };
     window.addEventListener("hashchange", look);
     // Stremio draws the player some time after the address changes
-    onDraw(() => { if (box ? !box.isConnected : inPlayer()) look(); });
+    onDraw(() => {
+        if (box ? !box.isConnected : inPlayer()) look();
+        const sheet = openSheet();
+        if (sheet) nameButtons(sheet);
+    });
     look();
 }
 
@@ -53,7 +57,13 @@ export function openPlayerMenu(): HTMLElement | null {
     return all.find((e) => e.getBoundingClientRect().width > 100) ?? null;
 }
 
-/** The ⋮ menu, on narrow screens: its button closes it again. */
+/** Upright, Stremio shows the ⋮ menu and what it opens in sheets from below, outside the player. */
+function openSheet(): HTMLElement | null {
+    const sheets = inPlayer() ? [...document.querySelectorAll<HTMLElement>('[class*="bottom-sheet-"][class*="open-"]')] : [];
+    return sheets.filter(hasSize).pop() ?? null;
+}
+
+/** The ⋮ menu of older versions, on narrow screens: its button closes it again. */
 function closeMore(): boolean {
     const more = inPlayer() ? playerBox()?.querySelector<HTMLElement>('[class*="control-bar-buttons-menu-container-"][class*="open"]') : null;
     const button = more && hasSize(more) ? more.parentElement?.querySelector<HTMLElement>('[class*="control-bar-buttons-menu-button"]') : null;
@@ -63,6 +73,8 @@ function closeMore(): boolean {
 
 /** Stremio closes them when the picture is pressed, and the next episode's card with its own button. */
 export function closePlayerMenu(): boolean {
+    const backdrop = openSheet()?.querySelector<HTMLElement>('[class*="backdrop-"]');
+    if (backdrop) { backdrop.click(); return true; }
     const menu = inPlayer() ? openPlayerMenu() : null;
     if (!menu) return closeMore();
     const dismiss = menu.querySelector<HTMLElement>('[class*="dismiss-"]');
