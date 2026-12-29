@@ -1,6 +1,7 @@
 package io.github.t6fb3m59.stremioenhanced
 
 import android.content.Context
+import android.graphics.RectF
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -27,7 +28,8 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "mpv-calls") }
     @Volatile private var sentTime = -1.0
     @Volatile private var sentAt = 0L
-    @Volatile var hidden = true; private set   // no surface to draw on
+    @Volatile private var hidden = true   // no surface to draw on
+    @Volatile private var decoded = false   // see hasPicture
     @Volatile private var hdr: String? = null   // see keepHdr
     @Volatile var paused = true; private set
     // for watchClock, on the main thread
@@ -94,6 +96,15 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
 
     fun pause() = set("pause", "yes")
 
+    /** Whether mpv has a frame to draw, as of the last time this was asked. */
+    fun hasPicture(): Boolean {
+        run { decoded = !hidden && mpv.getPropertyString("video-frame-info") != null }
+        return decoded
+    }
+
+    /** Without a connection mpv gives up on a paused film's picture for good, unless something moves it. */
+    fun askForPicture() { run { if (!decoded && !hidden && mpv.getPropertyString("pause") == "yes") mpv.command(arrayOf("seek", "0", "relative+exact")) } }
+
     /** Reports the value now and on every change. mpv tells new observers itself. */
     fun observe(name: String) { run {
         if (observed.add(name)) mpv.observeProperty(name, MPVLib.MpvFormat.MPV_FORMAT_STRING)
@@ -107,6 +118,17 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         main.removeCallbacks(clockCheck)
         run { mpv.removeObserver(this); mpv.removeLogObserver(this); mpv.destroy() }
         worker.shutdown()
+    }
+
+    /** Where the film is on the surface, from 0 to 1. Null if mpv doesn't say soon enough. */
+    fun filmPart(): RectF? {
+        var part: RectF? = null
+        val asked = run {
+            fun of(name: String) = mpv.getPropertyString("osd-dimensions/$name")?.toFloatOrNull() ?: 0f
+            val w = of("w"); val h = of("h")
+            if (w > 0 && h > 0) part = RectF(of("ml") / w, of("mt") / h, 1 - of("mr") / w, 1 - of("mb") / h).apply { if (!intersect(0f, 0f, 1f, 1f)) setEmpty() }
+        }
+        return try { asked.get(200, TimeUnit.MILLISECONDS); part } catch (_: TimeoutException) { null }
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) {
@@ -128,6 +150,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         val done = run {
             // without a surface, mpv would start the decoder again in a mode that can hang: only the sound goes on
             hidden = true
+            decoded = false
             video = mpv.getPropertyString("vid")?.takeIf { it != "no" } ?: "auto"
             mpv.setPropertyString("vid", "no")
             mpv.setPropertyString("vo", "null")
@@ -246,10 +269,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
     }
     override fun eventProperty(property: String) { if (property != GAMMA) reportProperty(property, null) }
     override fun eventProperty(property: String, value: String) {
-        if (property == GAMMA) {
-            if (!hidden) report(JSONObject().put("type", "picture"))
-            return keepHdr(value)
-        }
+        if (property == GAMMA) return keepHdr(value)
         if (hidden && property == "vid") return
         if (property == "hwdec-current") trimPadding()
         if (property == "time-pos") {

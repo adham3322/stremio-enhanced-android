@@ -154,10 +154,10 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
         film = SurfaceView(this).apply {
             // before the player's own, which lets go of the surface
             holder.addCallback(object : SurfaceHolder.Callback {
-                override fun surfaceCreated(holder: SurfaceHolder) {}
+                override fun surfaceCreated(holder: SurfaceHolder) { showFilm() }
                 override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
                 override fun surfaceDestroyed(holder: SurfaceHolder) {
-                    if (active) lastFrame.keep(holder.surface, holder.surfaceFrame.width(), holder.surfaceFrame.height())
+                    if (active) lastFrame.keep(holder.surface, holder.surfaceFrame.width(), holder.surfaceFrame.height(), player.filmPart())
                 }
             })
             holder.addCallback(player)
@@ -327,15 +327,12 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
 
     private fun onPlayer(e: JSONObject) {
         val type = e.getString("type")
-        // decoded again after the screen was off, but not drawn yet
-        if (type == "picture") { showFilm(); return }
         bridge.event("mpv", e)
-        // it's another film, or mpv has the picture back: a skip with the screen off says "restart" too
-        if (type == "start" || type == "end") lastFrame.clear() else if (type == "restart") showFilm()
+        if (type == "start" || type == "end") lastFrame.clear()
         if (e.getString("type") == "prop" && e.getString("name") == "pause") updatePlayback()
     }
 
-    private fun showFilm() { if (!player.hidden) lastFrame.clearWhenDrawn(film.holder.surface) }
+    private fun showFilm() = lastFrame.clearWhenDrawn(film.holder.surface, player::hasPicture, player::askForPicture)
 
     private fun setPaused(paused: Boolean, unplugged: Boolean = false) =
         bridge.event("media", JSONObject().put("paused", paused).put("unplugged", unplugged))

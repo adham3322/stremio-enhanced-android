@@ -36,6 +36,8 @@ The keyboard makes Stremio's pages shorter, but not the player: there the film a
 
 On a TV, the app moves the focus with the arrows itself (`web/src/tv.ts`). It turns a game controller into a remote before the page sees it (`MainActivity.kt`); on phones and tablets, controllers go to Stremio's own support for them. [Controllers](controllers.md) lists the buttons.
 
+When the screen turns off or you leave the app, Android takes the film's surface away. The app keeps the last picture and shows it until mpv has drawn its own again. For that mpv reads the film again, so without a connection it can take a while; the app asks it again every second.
+
 In picture-in-picture, the page hides everything but the film and its subtitles, and Android puts its own buttons on the small window. From Android 15, the controls are gone before the film starts to shrink; older versions only say so afterwards.
 
 Pausing from outside the page (lock screen, headset, picture-in-picture, unplugged headphones, a call) goes through Stremio's own controls, so plugins such as StremioSync see it.

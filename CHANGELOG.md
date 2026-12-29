@@ -2,6 +2,14 @@
 
 All notable changes to this project are listed here. Versions follow [SemVer](https://semver.org); the release notes on GitHub carry the details.
 
+## 0.3.3 (2026-12-29)
+
+Fixed:
+
+- After unlocking the phone, the film's last picture no longer shows small in the middle of the screen.
+- A paused film's picture comes back by itself when the network does, for example once a VPN has started after sleep. Before, it stayed away until you skipped or pressed play.
+- Without a connection the last picture stays, instead of turning black after a few seconds.
+
 ## 0.3.2 (2026-12-29)
 
 Fixed:
