@@ -22,6 +22,9 @@ test("Stremio's usual server address becomes ours, any other stays", async () =>
     assert.equal(sent.length, 0);
     await useOwnServer(core("http://127.0.0.1:11470/"));
     assert.deepEqual(sent, [{ streamingServerUrl: "http://127.0.0.1:11480/", volume: 50 }]);
+    // the one it had last time, before another profile's app took it
+    await useOwnServer(core("http://127.0.0.1:11485/"));
+    assert.equal(sent.length, 2);
 });
 
 test("the missing server warning shows only when something is wrong", () => {

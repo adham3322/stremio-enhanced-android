@@ -20,14 +20,14 @@ export function keepServerAddress(core: any): any {
     return core;
 }
 
-// Stremio's own app may hold the usual port, so ours is another one
-const USUAL = /^http:\/\/(127\.0\.0\.1|localhost):11470\/?$/;
+// Stremio's own app may hold the usual port, so ours is another one: which one can change (see ServerControl.kt)
+const USUAL = /^http:\/\/(127\.0\.0\.1|localhost):(11470|114[89]\d|115[0-7]\d)\/?$/;
 
 export async function useOwnServer(core: any): Promise<string> {
     const settings = (await core.getState("ctx"))?.profile?.settings;
     const address = settings?.streamingServerUrl ?? "";
-    if (!USUAL.test(address)) return address;
     const own = `${boot.app.server}/`;
+    if (address === own || !USUAL.test(address)) return address;
     await core.dispatch({ action: "Ctx", args: { action: "UpdateSettings", args: { ...settings, streamingServerUrl: own } } });
     return own;
 }

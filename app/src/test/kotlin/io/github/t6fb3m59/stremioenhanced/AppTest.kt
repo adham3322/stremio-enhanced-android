@@ -75,6 +75,15 @@ class AppTest {
         assertEquals(true, MpvRules.set("hwdec", "mediacodec,mediacodec-copy"))
     }
 
+    @Test fun theServerKeepsItsPortUnlessAnotherProfileHasIt() {
+        val ports = 11480..11575 step 5
+        assertEquals(11480, ServerControl.choosePort(11480, ports) { true })
+        assertEquals(11485, ServerControl.choosePort(11480, ports) { it != 11480 })
+        assertEquals(11490, ServerControl.choosePort(11490, ports) { true })
+        assertEquals(11480, ServerControl.choosePort(11490, ports) { it != 11490 })
+        assertEquals(11480, ServerControl.choosePort(11480, ports) { false })
+    }
+
     @Test fun paddingIsCutOff() {
         assertNull(Trim.of(Size(1920, 1080), Size(1920, 1080)))
         assertNull(Trim.of(Size(0, 0), Size(1920, 1088)))

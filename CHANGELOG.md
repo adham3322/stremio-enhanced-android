@@ -2,6 +2,12 @@
 
 All notable changes to this project are listed here. Versions follow [SemVer](https://semver.org); the release notes on GitHub carry the details.
 
+## Unreleased
+
+Fixed:
+
+- With the app open in a second Android profile too, films could refuse to start, or stream through the other profile's server. Each copy now has a server of its own.
+
 ## 0.3.4 (2026-12-29)
 
 Changed:

@@ -1,9 +1,11 @@
 package io.github.t6fb3m59.stremioenhanced
 
+import android.app.ActivityManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.content.SharedPreferences
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -11,6 +13,8 @@ import android.os.SystemClock
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.ServerSocket
 import java.net.URL
 import java.util.concurrent.Executors
 
@@ -27,6 +31,9 @@ class ServerControl(private val context: Context, private val changed: (JSONObje
     private var state = "off"
     private var error = ""
     private var progress = 0
+
+    /** Where the server answers. The same for as long as the app runs. */
+    val address = "http://127.0.0.1:${port(context, settings)}"
 
     val enabled get() = settings.getBoolean("server", true)
     private val updates get() = settings.getBoolean("serverUpdates", true)
@@ -96,7 +103,7 @@ class ServerControl(private val context: Context, private val changed: (JSONObje
 
     private fun bind(mine: Int) {
         if (run != mine) return
-        bound = context.bindService(Intent(context, ServerService::class.java), connection, Context.BIND_AUTO_CREATE)
+        bound = context.bindService(Intent(context, ServerService::class.java).putExtra(ServerService.PORT, URL(address).port), connection, Context.BIND_AUTO_CREATE)
         if (bound) waitUntilUp() else update("failed", "Android didn't start it")
     }
 
@@ -146,7 +153,7 @@ class ServerControl(private val context: Context, private val changed: (JSONObje
     }
 
     private fun answers() = runCatching {
-        val c = URL("$ADDRESS/settings").openConnection() as HttpURLConnection
+        val c = URL("$address/settings").openConnection() as HttpURLConnection
         c.connectTimeout = 1000; c.readTimeout = 2000
         try { c.responseCode == 200 } finally { c.disconnect() }
     }.getOrDefault(false)
@@ -160,9 +167,28 @@ class ServerControl(private val context: Context, private val changed: (JSONObje
         changed(status())
     }
 
-    // not the usual 11470: Stremio's own app may hold it
     companion object {
-        const val ADDRESS = "http://127.0.0.1:11480"
+        // not the usual 11470: Stremio's own app may hold it. The server tries 5 in a row
+        private val PORTS = 11480..11575 step 5
+        private var chosen = 0
+
+        /**
+         * Ports are shared by the whole phone: the app in another profile has a server too, so each copy takes a free one and keeps it.
+         * Ours may still be closing after a quick restart.
+         */
+        private fun port(context: Context, settings: SharedPreferences): Int {
+            if (chosen != 0) return chosen
+            val last = settings.getInt("serverPort", PORTS.first)
+            val processes = context.getSystemService(ActivityManager::class.java).runningAppProcesses.orEmpty()
+            chosen = choosePort(last, PORTS) { free(it) || it == last && settings.contains("serverPort") && processes.any { p -> p.processName.endsWith(":server") } }
+            if (chosen != last || !settings.contains("serverPort")) settings.edit().putInt("serverPort", chosen).apply()
+            return chosen
+        }
+
+        fun choosePort(last: Int, ports: Iterable<Int>, free: (Int) -> Boolean) = (listOf(last) + ports).firstOrNull(free) ?: last
+
+        private fun free(port: Int) = runCatching { ServerSocket(port, 1, InetAddress.getByName("127.0.0.1")).close() }.isSuccess
+
         private const val DAY = 24 * 60 * 60 * 1000L
     }
 }

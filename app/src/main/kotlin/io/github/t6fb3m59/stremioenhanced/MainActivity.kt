@@ -168,8 +168,8 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
         web = StremioPage(this, versions, this)
         root.addView(web, MATCH_PARENT, MATCH_PARENT)
         http = NativeHttp(web.settings.userAgentString)
-        bridge = WebBridge(web, files, versions, ::onPage)
         server = ServerControl(this) { bridge.event("server", it) }
+        bridge = WebBridge(web, files, versions, server.address, ::onPage)
         session = createSession()
         ContextCompat.registerReceiver(this, unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
             ContextCompat.RECEIVER_NOT_EXPORTED)

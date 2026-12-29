@@ -13,7 +13,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** The channel to web/src/native.ts, for Stremio's own page only. */
-class WebBridge(private val web: WebView, private val files: AppFiles, private val versions: PageVersions,
+class WebBridge(private val web: WebView, private val files: AppFiles, private val versions: PageVersions, private val server: String,
     private val handle: (method: String, args: JSONArray, reply: Reply) -> Unit) {
     fun interface Reply { fun send(value: Any?, error: String?) }
 
@@ -50,7 +50,7 @@ class WebBridge(private val web: WebView, private val files: AppFiles, private v
 
     /** Hands the page its code and files for the next load. */
     fun refresh() {
-        val app = JSONObject().put("version", BuildConfig.VERSION_NAME).put("server", ServerControl.ADDRESS)
+        val app = JSONObject().put("version", BuildConfig.VERSION_NAME).put("server", server)
             .put("tests", BuildConfig.PAGE_DEBUGGING).put("device", device())
             .put("page", versions.chosen ?: "")
         val boot = JSONObject().put("files", JSONObject(files.readAll())).put("app", app)

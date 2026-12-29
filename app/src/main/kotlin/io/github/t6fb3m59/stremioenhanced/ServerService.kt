@@ -13,13 +13,17 @@ import kotlin.concurrent.thread
 class ServerService : Service() {
     private external fun runNode(args: Array<String>, log: String): Int
 
-    override fun onCreate() {
-        super.onCreate()
+    override fun onBind(intent: Intent): IBinder {
+        start(intent.getIntExtra(PORT, 0))
+        return Binder()
+    }
+
+    private fun start(port: Int) {
         val dir = File(filesDir, DIR)
         val data = File(cacheDir, "stremio-server").apply { mkdirs() }
         assets.open("launcher.js").use { input -> File(dir, "launcher.js").outputStream().use(input::copyTo) }
         mapOf("HOME" to dir.path, "TMPDIR" to cacheDir.path, "APP_PATH" to data.path, "SETTINGS_PATH" to dir.path,
-            "NO_HTTPS_SERVER" to "1", "CASTING_DISABLED" to "1", "DOWNLOADER_DISABLED" to "1").forEach { (k, v) -> Os.setenv(k, v, true) }
+            "NO_HTTPS_SERVER" to "1", "CASTING_DISABLED" to "1", "DOWNLOADER_DISABLED" to "1", "ENHANCED_PORT" to "$port").forEach { (k, v) -> Os.setenv(k, v, true) }
         System.loadLibrary("server")
         thread(name = "node", isDaemon = true) {
             Thread.currentThread().priority = Thread.NORM_PRIORITY
@@ -28,8 +32,7 @@ class ServerService : Service() {
         }
     }
 
-    override fun onBind(intent: Intent): IBinder = Binder()
     override fun onDestroy() { super.onDestroy(); Process.killProcess(Process.myPid()) }
 
-    companion object { const val DIR = "server"; const val LOG = "server.log" }
+    companion object { const val DIR = "server"; const val LOG = "server.log"; const val PORT = "port" }
 }

@@ -4,7 +4,8 @@ const net = require("net");
 const path = require("path");
 
 // only this device may reach the server: it has no password. Its usual ports (11470 to 11474) belong to Stremio's own app
-const own = (port) => (port >= 11470 && port <= 11474 ? port + 10 : port);
+const first = Number(process.env.ENHANCED_PORT);
+const own = (port) => (port >= 11470 && port <= 11474 ? port - 11470 + first : port);
 const listen = net.Server.prototype.listen;
 net.Server.prototype.listen = function (...args) {
     const done = args.find((a) => typeof a === "function");
