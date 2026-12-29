@@ -94,9 +94,11 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
      */
     private fun readSoundAgain() {
         if (pageSeek) return
-        if (mpv.getPropertyString("current-ao").let { it == null || it == "aaudio" }) return
+        if (mpv.getPropertyString("current-ao").let { it != null && it != "aaudio" }) ownSeek("0", "relative+exact")
+    }
+    private fun ownSeek(vararg to: String) {
         ownSeek = true
-        mpv.command(arrayOf("seek", "0", "relative+exact"))
+        mpv.command(arrayOf("seek", *to))
     }
     private fun pageSeeks() {
         pageSeek = true
@@ -163,10 +165,13 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
             hidden = true
             decoded = false
             video = mpv.getPropertyString("vid")?.takeIf { it != "no" } ?: "auto"
+            val stoodAt = mpv.getPropertyString("time-pos")?.takeIf { paused && !pageSeek }
             mpv.setPropertyString("vid", "no")
             mpv.setPropertyString("vo", "null")
             mpv.setOptionString("force-window", "no")
             mpv.detachSurface()
+            // without the picture mpv goes by the sound, which is a little ahead
+            if (stoodAt != null) ownSeek(stoodAt, "absolute+exact")
         }
         // Android takes the surface away when this returns
         try { done.get(2, TimeUnit.SECONDS) } catch (_: TimeoutException) { AppLog.warn("player", "mpv still uses the surface") }
