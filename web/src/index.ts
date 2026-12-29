@@ -9,6 +9,7 @@ import { setupLogo } from "./logo";
 import { adaptSettings, setupMobile } from "./mobile";
 import { setupRescue } from "./rescue";
 import { setupSearch } from "./search";
+import { setupTaps } from "./taps";
 import { setupTouch } from "./touch";
 import { setupTv, setupTvKeys } from "./tv";
 import { contextBridge, webFrame } from "./shims/electron";
@@ -48,7 +49,7 @@ function start() {
     if (boot.app.device === "tv") setupTvKeys();
     document.addEventListener("DOMContentLoaded", () => {
         document.documentElement.classList.add("enhanced-android", `enhanced-device-${boot.app.device}`);
-        if (boot.app.device === "tv") setupTv(); else setupTouch();
+        if (boot.app.device === "tv") setupTv(); else { setupTouch(); setupTaps(); }
         setupRescue();
         setupLogo();
         setupTransparencyBridge();

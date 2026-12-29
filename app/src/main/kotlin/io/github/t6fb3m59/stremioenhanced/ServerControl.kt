@@ -7,6 +7,7 @@ import android.content.ServiceConnection
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -22,6 +23,7 @@ class ServerControl(private val context: Context, private val changed: (JSONObje
     private var bound = false
     private var run = 0   // goes up with every start and stop, so late answers from an earlier one are dropped
     private var deaths = 0
+    private var upAt = 0L
     private var state = "off"
     private var error = ""
     private var progress = 0
@@ -33,6 +35,8 @@ class ServerControl(private val context: Context, private val changed: (JSONObje
         override fun onServiceConnected(name: ComponentName, service: IBinder) {}
         // the process died: Android starts it again by itself
         override fun onServiceDisconnected(name: ComponentName) {
+            // it ran well: Android needed the memory
+            if (state == "running" && SystemClock.elapsedRealtime() - upAt > 180_000) deaths = 0
             // an update that never worked gets one try
             val tries = if (script.proven || script.installed == ServerScript.VERSION) 3 else 0
             if (++deaths <= tries) return waitUntilUp()
@@ -100,12 +104,18 @@ class ServerControl(private val context: Context, private val changed: (JSONObje
         val mine = run
         update("starting")
         worker.execute {
-            val end = System.currentTimeMillis() + 40_000
+            // 40 seconds, without the time the phone slept
+            var left = 40_000L
             var up = false
-            while (!up && run == mine && System.currentTimeMillis() < end) { up = answers(); if (!up) Thread.sleep(250) }
+            while (!up && run == mine && left > 0) {
+                val from = SystemClock.elapsedRealtime()
+                up = answers()
+                if (!up) Thread.sleep(250)
+                left -= minOf(SystemClock.elapsedRealtime() - from, 3500)
+            }
             main.post {
                 if (run != mine) return@post
-                if (up) { script.markWorking(); update("running"); return@post lookForUpdate() }
+                if (up) { runCatching { script.markWorking() }; upAt = SystemClock.elapsedRealtime(); update("running"); return@post lookForUpdate() }
                 stop()
                 if (script.proven || !goBack()) update("failed", "it didn't answer")
             }

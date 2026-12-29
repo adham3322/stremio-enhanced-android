@@ -2,6 +2,22 @@
 
 All notable changes to this project are listed here. Versions follow [SemVer](https://semver.org); the release notes on GitHub carry the details.
 
+## 0.3.2 (2026-12-29)
+
+Fixed:
+
+- On some phones, among them Samsung ones, the picture could freeze after a skip while the sound went on, mostly once the screen had been off. It should no longer happen.
+- After the screen was off or you used another app, the film's last picture is there at once instead of a black screen.
+- Buttons also react when you hold them a little longer.
+- Buttons no longer stay highlighted after a tap.
+- Back works on the search page while suggestions are open, and closes the player's ⋮ menu instead of leaving the film.
+- Subtitles inside the video are no longer huge when you hold the phone upright.
+- A film that was still loading when you left the app no longer starts playing in the background.
+- With sound in the background on, the film keeps playing in the small window and into the next episode.
+- The film no longer starts again over another app's sound, or when headphones are unplugged during a call.
+- The log you share no longer contains torrent hashes or tracker addresses.
+- The streaming server is no longer given up on after a few restarts spread over a long time.
+
 ## 0.3.1 (2026-12-29)
 
 Added:

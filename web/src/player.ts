@@ -53,17 +53,26 @@ export function openPlayerMenu(): HTMLElement | null {
     return all.find((e) => e.getBoundingClientRect().width > 100) ?? null;
 }
 
+/** The ⋮ menu, on narrow screens: its button closes it again. */
+function closeMore(): boolean {
+    const more = inPlayer() ? playerBox()?.querySelector<HTMLElement>('[class*="control-bar-buttons-menu-container-"][class*="open"]') : null;
+    const button = more && hasSize(more) ? more.parentElement?.querySelector<HTMLElement>('[class*="control-bar-buttons-menu-button"]') : null;
+    button?.click();
+    return !!button;
+}
+
 /** Stremio closes them when the picture is pressed, and the next episode's card with its own button. */
 export function closePlayerMenu(): boolean {
     const menu = inPlayer() ? openPlayerMenu() : null;
-    if (!menu) return false;
+    if (!menu) return closeMore();
     const dismiss = menu.querySelector<HTMLElement>('[class*="dismiss-"]');
     if (dismiss) { dismiss.click(); return true; }
     for (const type of ["mousedown", "mouseup"]) mouse(type, playerBox());
     return true;
 }
 
-const LAYERS = '[class*="modal-container"], [class*="nav-menu-container-"], [class*="menu-container-"]:not([class*="buttons-menu-container-"])';
+// search suggestions don't count: Escape leaves them open, and Back would do nothing
+const LAYERS = '[class*="modal-container"], [class*="nav-menu-container-"], [class*="menu-container-"]:not([class*="buttons-menu-container-"], [class*="search-bar"] *)';
 
 /** A dialog or menu outside the player. All of them close on Escape. */
 export function closeLayer(): boolean {

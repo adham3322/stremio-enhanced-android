@@ -29,7 +29,8 @@ object AppLog {
     }
 
     // also inside other addresses, where the colon is %3A or %253A
-    private val ADDRESS = Regex("""\b(?:https?|wss?|stremio|magnet|rtsp|rtmp)(?::|%(?:25)*3A)[^\s"'<>)\]]+""", RegexOption.IGNORE_CASE)
+    private val ADDRESS = Regex("""(?:\b|(?<=%[0-9a-f]{2}))(?:https?|wss?|stremio|magnet|rtsps?|rtmps?|udp|ftps?)(?::|%(?:25)*3A)[^\s"'<>)\]]+""", RegexOption.IGNORE_CASE)
+    private val TORRENT = Regex("""\b[0-9a-f]{40}\b""", RegexOption.IGNORE_CASE)   // says what was watched
     private val IPV4 = Regex("""\b(?:\d{1,3}\.){3}\d{1,3}\b""")
     private val IPV6 = Regex("""(?<![\w:])(?:[0-9a-f]{1,4}:){3,7}[0-9a-f]{1,4}(?![\w:])|""" +
         """(?<![\w:])(?:[0-9a-f]{1,4}:){1,6}:(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*)?""", RegexOption.IGNORE_CASE)
@@ -38,7 +39,7 @@ object AppLog {
     private val BREAK = Regex("""\s*\n\s*""")
     private val PID = Regex("""\(\s*\d+\)(?=: )""")
 
-    fun clean(text: String) = text.replace(ADDRESS, "<address>").replace(IPV4, "<ip>").replace(IPV6, "<ipv6>").replace(SECRET, "$1$2<removed>")
+    fun clean(text: String) = text.replace(ADDRESS, "<address>").replace(TORRENT, "<torrent>").replace(IPV4, "<ip>").replace(IPV6, "<ipv6>").replace(SECRET, "$1$2<removed>")
 
     fun oneLine(text: String, most: Int) = text.trim().replace(BREAK, " | ").let { if (it.length > most) it.take(most) + "..." else it }
 

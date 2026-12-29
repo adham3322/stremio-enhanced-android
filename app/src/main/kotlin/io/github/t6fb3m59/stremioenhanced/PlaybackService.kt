@@ -30,7 +30,7 @@ class PlaybackService : Service() {
     }
 
     override fun onDestroy() { super.onDestroy(); foreground = false }
-    override fun onTaskRemoved(rootIntent: Intent?) = stopSelf()
+    override fun onTaskRemoved(rootIntent: Intent?) { wanted = false; stopSelf() }
 
     companion object {
         private const val CHANNEL = "playback"
@@ -39,7 +39,13 @@ class PlaybackService : Service() {
         var title = ""
         private var wanted = false
         private var foreground = false
-        fun start(context: Context) { wanted = true; context.startForegroundService(Intent(context, PlaybackService::class.java)) }
+        fun start(context: Context) {
+            if (wanted) return
+            wanted = true
+            // Android may refuse it to an app in the background
+            try { context.startForegroundService(Intent(context, PlaybackService::class.java)) }
+            catch (e: IllegalStateException) { wanted = false; AppLog.warn("player", "no background playback: ${e.message}") }
+        }
         // stopping it before it's in the foreground would crash the app
         fun stop(context: Context) { wanted = false; if (foreground) context.stopService(Intent(context, PlaybackService::class.java)) }
     }

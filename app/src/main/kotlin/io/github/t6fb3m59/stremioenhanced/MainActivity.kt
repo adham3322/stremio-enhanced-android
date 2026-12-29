@@ -35,6 +35,7 @@ import android.view.InputDevice
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
@@ -51,6 +52,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -66,6 +68,8 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
     private lateinit var web: StremioPage
     private lateinit var bridge: WebBridge
     private lateinit var player: MpvPlayer
+    private lateinit var film: SurfaceView
+    private lateinit var lastFrame: LastFrame
     private lateinit var http: NativeHttp
     private lateinit var files: AppFiles
     private lateinit var server: ServerControl
@@ -98,7 +102,7 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
     }
     // headphones unplugged: don't go on out loud
     private val unplugged = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) { if (active) setPaused(true, unplugged = true) }
+        override fun onReceive(context: Context, intent: Intent) { resumeOnFocus = false; if (active) setPaused(true, unplugged = true) }
     }
     private val focus: AudioFocusRequest by lazy {
         AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
@@ -106,7 +110,8 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
                 .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
             .setOnAudioFocusChangeListener { change ->
                 when (change) {
-                    AudioManager.AUDIOFOCUS_LOSS -> { resumeOnFocus = false; setPaused(true) }
+                    // for good: it has to ask again
+                    AudioManager.AUDIOFOCUS_LOSS -> { hasFocus = false; resumeOnFocus = false; setPaused(true) }
                     AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> { resumeOnFocus = !player.paused; setPaused(true) }
                     AudioManager.AUDIOFOCUS_GAIN -> if (resumeOnFocus) { resumeOnFocus = false; setPaused(false) }
                 }
@@ -145,7 +150,20 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
         files = AppFiles(filesDir.resolve("enhanced"))
         audio = getSystemService(AudioManager::class.java)
         player = MpvPlayer(this) { onPlayer(it) }
-        root.addView(SurfaceView(this).apply { holder.addCallback(player) }, MATCH_PARENT, MATCH_PARENT)
+        lastFrame = LastFrame(this)
+        film = SurfaceView(this).apply {
+            // before the player's own, which lets go of the surface
+            holder.addCallback(object : SurfaceHolder.Callback {
+                override fun surfaceCreated(holder: SurfaceHolder) {}
+                override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
+                override fun surfaceDestroyed(holder: SurfaceHolder) {
+                    if (active) lastFrame.keep(holder.surface, holder.surfaceFrame.width(), holder.surfaceFrame.height())
+                }
+            })
+            holder.addCallback(player)
+        }
+        root.addView(film, MATCH_PARENT, MATCH_PARENT)
+        root.addView(lastFrame, MATCH_PARENT, MATCH_PARENT)
         versions = PageVersions(filesDir.resolve("page"))
         web = StremioPage(this, versions, this)
         root.addView(web, MATCH_PARENT, MATCH_PARENT)
@@ -164,7 +182,8 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
             }
         })
         server.start()
-        openLink(intent)
+        // not again when Android brings the app back
+        if (savedInstanceState == null) openLink(intent)
         web.loadUrl(HOME)
     }
 
@@ -197,7 +216,7 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
             "mpv.reset" -> { player.reset(); active = false; updatePlayback() }
             "http.fetch" -> return http.fetch(a.getJSONObject(0), reply::send)
             "http.abort" -> http.abort(a.getInt(0))
-            "player.active" -> { active = a.getBoolean(0); if (!active) session.setMetadata(null); updatePlayback() }
+            "player.active" -> { active = a.getBoolean(0); if (!active) { session.setMetadata(null); lastFrame.clear() }; updatePlayback() }
             "player.route" -> setRoute(a.getJSONObject(0))
             "player.fullscreen" -> { forced = a.getBoolean(0); updateScreen() }
             "player.pip" -> if (a.getBoolean(0)) enterPip()
@@ -285,6 +304,8 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
     // --- playback
     private fun command(args: List<String>) {
         require(MpvRules.command(args)) { "mpv command refused: ${args.firstOrNull()}" }
+        // a film that was still being prepared when you left
+        if (held && args.firstOrNull() == "loadfile") player.pause()
         player.command(args.toTypedArray())
     }
 
@@ -305,9 +326,16 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
     }
 
     private fun onPlayer(e: JSONObject) {
+        val type = e.getString("type")
+        // decoded again after the screen was off, but not drawn yet
+        if (type == "picture") { showFilm(); return }
         bridge.event("mpv", e)
+        // it's another film, or mpv has the picture back: a skip with the screen off says "restart" too
+        if (type == "start" || type == "end") lastFrame.clear() else if (type == "restart") showFilm()
         if (e.getString("type") == "prop" && e.getString("name") == "pause") updatePlayback()
     }
+
+    private fun showFilm() { if (!player.hidden) lastFrame.clearWhenDrawn(film.holder.surface) }
 
     private fun setPaused(paused: Boolean, unplugged: Boolean = false) =
         bridge.event("media", JSONObject().put("paused", paused).put("unplugged", unplugged))
@@ -322,7 +350,10 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
             .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE)
             .setState(state, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f).build())
         session.isActive = active
-        if (!active) PlaybackService.stop(this)
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) { if (!active) PlaybackService.stop(this) }
+        // in the background the next episode may follow
+        else if (!active) root.postDelayed({ if (!active) PlaybackService.stop(this) }, 30_000)
+        else if (playing && background) PlaybackService.start(this)
         updatePip()
     }
 
@@ -405,12 +436,12 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
 
     override fun onResume() {
         super.onResume()
-        if (ready && !isInPictureInPictureMode) setSmall(false)
+        if (ready && !isInPictureInPictureMode) { setSmall(false); PlaybackService.stop(this) }
     }
     override fun onPause() {
         super.onPause()
-        // the service has to start while the app still counts as visible
-        if (ready && background && active && !player.paused && !isInPictureInPictureMode) PlaybackService.start(this)
+        // the service has to start while the app still counts as visible, also for the small window: the sound goes on when it's closed
+        if (ready && background && active && !player.paused) PlaybackService.start(this)
     }
     override fun onStop() {
         super.onStop()
@@ -438,6 +469,7 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
         root.removeAllViews()
         web.destroy()
         player.destroy()
+        lastFrame.destroy()
     }
 
     // --- links and files
@@ -455,7 +487,7 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
             "intent" -> PlayerLink.parse(url)?.let(::playElsewhere)
             "http", "https", "mailto", "rtsp", "vlc", "magnet" -> try {
                 startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (_: ActivityNotFoundException) { Toast.makeText(this, url, Toast.LENGTH_LONG).show() }
+            } catch (_: Exception) { Toast.makeText(this, url, Toast.LENGTH_LONG).show() }
         }
     }
 

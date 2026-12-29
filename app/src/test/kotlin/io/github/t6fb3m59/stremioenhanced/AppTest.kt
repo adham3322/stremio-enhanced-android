@@ -42,6 +42,8 @@ class AppTest {
         val clean = AppLog.clean(text)
         for (secret in listOf("KEY123", "KEY456", "KEY789", "192.168", "2001:db8", "abc", "xyz")) assertFalse(secret, secret in clean)
         assertEquals(true, "12:30:45" in clean)
+        val server = AppLog.clean("-> GET /08ada5a7a6183aae1e09d831df6748d566095a10/3?tr=tracker%3Ahttps%3A%2F%2Ft.example%2FKEY1%2Fannounce&tr=tracker%3Audp%3A%2F%2FKEY2.example%3A80")
+        for (secret in listOf("08ada5a7", "KEY1", "KEY2")) assertFalse(secret, secret in server)
     }
 
     @Test fun logMessagesTakeOneLine() {

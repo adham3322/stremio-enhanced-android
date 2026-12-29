@@ -26,6 +26,7 @@ A tablet is Android with a lot of room, and a desktop window can be narrow. So f
 - `@media (max-width: 640px)`: a phone held upright. It's about 410 pixels wide.
 - `@media (max-height: 500px)`: a phone on its side, as in the player. About 890 by 410 pixels, so tall panels don't fit.
 - `@media (hover: none)`: a touch screen. Whatever only shows on hover can't be reached. Fingers need targets of about 44 pixels. Holding a finger down fires `contextmenu`, so right-click menus work as they are.
+- On a touch screen the app turns `:hover` in stylesheets into `:active`, and `:focus` into `:focus-visible`, also in shadow roots: a highlight shows while a button is pressed and doesn't stay behind. A long press on a button clicks it when the finger lifts, unless you prevent its `contextmenu` or open something over it.
 - In the player, the app handles taps on the picture itself: they show the controls, skip or speed up, and a `click` listener on the video doesn't hear them. A `mousedown` still arrives, and so does everything on your own elements.
 - Keep the middle of the player and the top right corner free: play, the skip buttons and the next episode are there. The bottom right, above the seek bar, has room.
 - In the player, the keyboard covers more than half of a phone on its side. The app moves your panel up so the text field stays in sight, if the panel or something around it has `position: fixed`. Everything else stays where it is, and the window keeps its size.

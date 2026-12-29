@@ -30,6 +30,8 @@ When the connection drops, mpv gives up on the file. The app then opens it again
 
 Stremio's player expects a mouse, where a click pauses and a double click goes full screen. On phones and tablets the app handles touches on the picture itself (`web/src/touch.ts`) and passes them on as what Stremio understands: its own play button, its arrow keys for skipping (also from the two buttons beside play), and a held mouse button for double speed. The large play button in the middle and the next episode in the top right corner press Stremio's own, which are hidden in the bottom bar. While the controls are hidden, a tap only brings them up, wherever it lands.
 
+The rest of the page is made for a mouse too. The WebView gives no click after a long press and leaves tapped buttons looking hovered and focused, so on phones and tablets `web/src/taps.ts` clicks after a long press and changes the page's stylesheets to highlight only what is pressed.
+
 The keyboard makes Stremio's pages shorter, but not the player: there the film and the controls keep their size and the keyboard lies over them. Only the sheet or dialog you type in moves up, as far as its text field needs (`web/src/keyboard.ts`).
 
 On a TV, the app moves the focus with the arrows itself (`web/src/tv.ts`). It turns a game controller into a remote before the page sees it (`MainActivity.kt`); on phones and tablets, controllers go to Stremio's own support for them. [Controllers](controllers.md) lists the buttons.
