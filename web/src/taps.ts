@@ -51,14 +51,18 @@ function setupLongPresses() {
 }
 
 const SHOWS = ["opacity", "visibility", "display", "pointer-events"];
-const HOVER = /(?<!\\):hover(?![\w-])/g, HOVER_OVER = /(?<!\\):hover(?![\w-])(?=[^,]*[\s>+~])/g, FOCUS = /(?<!\\):focus(?![\w-])/g;
+const COLOURS = /^(border|outline|box-shadow|background|color)/;
+const HOVER = /(?<!\\):hover(?![\w-])/g, HOVER_OVER = /(?<!\\):hover(?![\w-])(?=[^,]*[\s>+~])/g, FOCUS = /(?<!\\):focus(?![\w-])/g, INSIDE = /(?<!\\):focus-within(?![\w-])/g;
 
 /**
  * Highlights only while pressed, and only shows the focus for a keyboard. Text fields always count as :focus-visible.
- * What a tapped row shows, such as its delete button, stays: there's no other way to reach it.
+ * What a tapped row shows, such as its delete button, stays: there's no other way to reach it. So a box around something with
+ * the focus changes only where it's all colour.
  */
-export function forTouch(selector: string, shows = false): string {
-    const s = selector.replace(FOCUS, ":focus-visible");
+export function forTouch(selector: string, shows = false, colours = false): string {
+    let s = selector.replace(FOCUS, ":focus-visible");
+    // :has() can't be in another one
+    if (colours && !s.includes(":has(")) s = s.replace(INSIDE, ":is(:focus-visible, :has(:focus-visible))");
     return shows && s.match(HOVER_OVER) ? s.replace(HOVER_OVER, '$&:where(:active, :has(a, button, [role="button"], [tabindex]))') : s.replace(HOVER, ":active");
 }
 
@@ -70,7 +74,8 @@ function setupHighlights() {
 
     const change = (rules: CSSRuleList) => {
         for (const rule of rules as Iterable<any>) {
-            const now = rule.selectorText && !before.has(rule) && forTouch(rule.selectorText, [...rule.style].every((p) => SHOWS.includes(p)));
+            const now = rule.selectorText && !before.has(rule)
+                && forTouch(rule.selectorText, [...rule.style].every((p) => SHOWS.includes(p)), [...rule.style].every((p) => COLOURS.test(p)));
             if (now && now !== rule.selectorText) { before.set(rule, rule.selectorText); rule.selectorText = now; }
             if (rule.cssRules?.length) change(rule.cssRules);
             if (rule.styleSheet) look(rule.styleSheet);

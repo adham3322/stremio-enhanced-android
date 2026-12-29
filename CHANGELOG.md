@@ -7,6 +7,7 @@ All notable changes to this project are listed here. Versions follow [SemVer](ht
 Fixed:
 
 - With the app open in a second Android profile too, films could refuse to start, or stream through the other profile's server. Each copy now has a server of its own.
+- In the settings, plugins and options no longer keep a coloured border after a tap.
 
 ## 0.3.4 (2026-12-29)
 
