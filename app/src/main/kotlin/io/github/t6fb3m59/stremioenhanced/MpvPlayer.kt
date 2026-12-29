@@ -250,6 +250,9 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         if (!worker.isShutdown && !stillSaid) main.postDelayed(clockCheck, 1000)
     } }
 
+    /** Where a paused film stands: no more changes come to tell. On the worker only. */
+    private fun reportTime() { mpv.getPropertyString("time-pos")?.let { reportProperty("time-pos", it) } }
+
     /** Stremio's HDR label goes by what the decoder said last. */
     private fun withHdr(params: String) = hdr?.let { params.replace("\"gamma\":\"bt.1886\"", "\"gamma\":\"$it\"") } ?: params
 
@@ -261,7 +264,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         val type = when (eventId) {
             MpvEvent.MPV_EVENT_START_FILE -> { hdr = null; described = false; stillSaid = false; ownSeek = false; pageSeek = false; "start" }
             MpvEvent.MPV_EVENT_FILE_LOADED -> { twoLayers(); "loaded" }
-            MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> { pageSeek = false; trimPadding(); describe(); startWatch(); "restart" }
+            MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> { pageSeek = false; if (paused) run { reportTime() }; trimPadding(); describe(); startWatch(); "restart" }
             else -> return
         }
         report(JSONObject().put("type", type))
@@ -287,10 +290,9 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         if (property == "pause") {
             paused = value == "yes"
             sentAt = 0
-            // where it stopped: no more changes come to tell
             if (!paused) startWatch()
             else run {
-                mpv.getPropertyString("time-pos")?.let { reportProperty("time-pos", it) }
+                reportTime()
                 readSoundAgain()
             }
         }
