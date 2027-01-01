@@ -52,7 +52,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
     private var most = Upscaler.LARGE   // less once the device turned out too slow
     private var exact = false   // the choice counts as it is, however slow
     private var split = false   // only the right half, to compare
-    private var upscaler = Upscaler.OFF   // what this film gets
+    @Volatile private var upscaler = Upscaler.OFF   // what this film gets
     private var shader = ""
     private var decoder = "mediacodec,mediacodec-copy"   // what the page asked for
     private var screen = Size(0, 0)
@@ -250,6 +250,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         for (fit in listOf("scale", "dscale")) mpv.setPropertyString("file-local-options/$fit", if (off) "bilinear" else "spline36")
         if (decoder != "no" && off != (before == Upscaler.OFF))
             mpv.setPropertyString("file-local-options/hwdec", if (off) decoder else "mediacodec-copy")
+        if (!off && stillSaid) startWatch()   // it had stopped
     }
 
     /** Once a second while the film runs: takes something lighter if frames are left out. On the worker only. */
@@ -332,14 +333,15 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         main.post {
             if (round != watchRound || worker.isShutdown) return@post
             stillFor = if (now != null && clockBefore?.let { abs(now.time - it.time) < STILL } == true) stillFor + 1 else 0
-            if (stillFor == 2) {
+            if (stillFor == 2 && !stillSaid) {
                 stillSaid = true
                 val sound = now?.audio != null && clockBefore?.audio?.let { abs(now.audio - it) < STILL } == true
                 AppLog.warn("player", "the picture stands still${if (sound) ", and so does the sound's clock" else ""} " +
                     "(${Build.MANUFACTURER} ${Build.MODEL}, sound through $output)")
             }
             clockBefore = now
-            if (time != null && !paused && !stillSaid) main.postDelayed(clockCheck, 1000)
+            // the upscaler needs watching for as long as it runs, most of all where the picture stood still
+            if (time != null && !paused && (!stillSaid || upscaler != Upscaler.OFF)) main.postDelayed(clockCheck, 1000)
         }
     } }
 
@@ -348,7 +350,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         watchRound++
         stillFor = 0
         clockBefore = null
-        if (!worker.isShutdown && !stillSaid) main.postDelayed(clockCheck, 1000)
+        if (!worker.isShutdown && (!stillSaid || upscaler != Upscaler.OFF)) main.postDelayed(clockCheck, 1000)
     } }
 
     /** Where a paused film stands: no more changes come to tell. On the worker only. */

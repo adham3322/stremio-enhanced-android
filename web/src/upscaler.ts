@@ -35,6 +35,7 @@ function choices<T>(label: string, key: string, all: Array<Choice<T>>, now: () =
         out.classList.toggle("idle", idle());
         for (const { button, value } of made) { button.classList.toggle("selected", now() === value); button.setAttribute("aria-pressed", String(now() === value)); }
     });
+    if (all.length > 4) list.className = "enhanced-thirds";
     out.append(name, list);
     return out;
 }

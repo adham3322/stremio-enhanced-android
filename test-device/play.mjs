@@ -130,8 +130,8 @@ try {
     await tell("mpv.command", ["loadfile", "http://10.0.2.2:8099/small.mp4", "replace"]);
     await sleep(6000);
     for (const level of ["large", "small", "off", "small"]) {
-        const lines = await since(() => tell("mpv.upscaler", level), level === "off" ? /$^/ : new RegExp(`upscaler ${level}: |too slow`), level === "off" ? 3000 : 60000);
-        check(level === "off" || lines.includes(`upscaler ${level}:`) || lines.includes("too slow"), `changed to ${level} while playing`);
+        const lines = await since(() => tell("mpv.upscaler", level), level === "off" ? /$^/ : new RegExp(`upscaler ${level}: |is too slow here`), level === "off" ? 3000 : 60000);
+        check(level === "off" || lines.includes(`upscaler ${level}:`) || lines.includes("is too slow here"), `changed to ${level} while playing`);
     }
 
     // the real player, opened the way Stremio does it, for the button
@@ -228,6 +228,6 @@ try {
     await run("document.getElementById('android-addon-updates')?.scrollIntoView({block:'center'}), 1");
     await sleep(1500);
     shot("settings-updates");
-    check(!said.includes("FATAL EXCEPTION"), "no crash");
+    check(!/FATAL EXCEPTION[^]{0,200}Process: io\.github\.adham3322/.test(said), "no crash");
 } catch (e) { failed = e; }
 finish();

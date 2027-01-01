@@ -5,7 +5,7 @@ export interface Choice<T> { value: T; label: string }
 export const LEVELS: Array<Choice<UpscalerLevel>> = [{ value: "off", label: "Off" }, { value: "small", label: "FSRCNNX" }, { value: "large", label: "FSRCNNX Large" }];
 export const TARGETS: Array<Choice<number>> = [{ value: 0, label: "Screen" }, { value: 1080, label: "1080p" }, { value: 1440, label: "1440p" }, { value: 2160, label: "4K" }];
 export const YOUTUBE: Array<Choice<number>> = [{ value: 0, label: "Auto" }, ...[480, 720, 1080, 1440].map((value) => ({ value, label: `${value}p` })), { value: 2160, label: "4K" }];
-export const COMPARE: Array<Choice<boolean>> = [{ value: false, label: "Off" }, { value: true, label: "Left without, right with" }];
+export const COMPARE: Array<Choice<boolean>> = [{ value: false, label: "Off" }, { value: true, label: "Left and right" }];
 export const LIMITS: Array<Choice<boolean>> = [{ value: false, label: "On" }, { value: true, label: "Off" }];
 export const labelOf = (level: string) => LEVELS.find((l) => l.value === level)?.label ?? level;
 

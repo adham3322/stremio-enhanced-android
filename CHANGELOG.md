@@ -16,6 +16,10 @@ Changed:
 - With the automatic limits, nothing is drawn larger than the screen shows. It was made smaller again, and made no difference.
 - The panel says plainly when nothing is upscaled, and why.
 
+Fixed:
+
+- After the picture had stood still once, the app no longer noticed that the upscaler was too heavy, and never took a lighter one.
+
 ## 0.3.7-upscaler.3 (2027-01-01)
 
 Added:
