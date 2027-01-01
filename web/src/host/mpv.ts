@@ -200,6 +200,10 @@ function tryAgain() {
 
 const num = (name: string) => { const v = Number(cache.get(name)); return Number.isFinite(v) ? v : null; };
 
+// the app's upscaler, as plugins know it from the desktop
+const presets = () => [["off", "Off", "The video as it is."], ["light", "Light", "MAKO Scaler: quick, for any device."], ["best", "Best", "FSRCNNX: a small neural network."]]
+    .map(([id, name, description]) => ({ id, name, category: "Default", tier: id, description, installed: true, fileCount: id === "off" ? 0 : 1 }));
+
 export function setupMpv() {
     tell("mpv.reset");
     for (const name of ALWAYS) tell("mpv.observe", name);
@@ -222,6 +226,9 @@ export function setupMpv() {
         sendToPage(IPC_CHANNELS.PIP_STATE_CHANGED, pipOn);
     });
     onPrefs(aspect);
+    const upscaler = () => tell("mpv.upscaler", prefs.upscaler);
+    onPrefs(upscaler);
+    upscaler();
     window.addEventListener("online", () => { if (retry) { clearTimeout(retry); retry = setTimeout(tryAgain, 500); } });
 
     ipcMain.on(MPV.IS_AVAILABLE, (e) => { e.returnValue = true; });
@@ -235,7 +242,7 @@ export function setupMpv() {
     ipcMain.handle(MPV.BACKEND_INFO, () => ({ available: true, backend: "android" }));
     ipcMain.handle(MPV.GET_CHAPTERS, chapters);
     ipcMain.handle(MPV.GET_PLAYER_PREFS, () => ({
-        thumbnailPreview: false, chapterMarkers: prefs.chapterMarkers, shaderPreset: "none", shaderPresets: [], frameInterpolation: false,
+        thumbnailPreview: false, chapterMarkers: prefs.chapterMarkers, shaderPreset: prefs.upscaler, shaderPresets: presets(), frameInterpolation: false,
         aspectRatio: prefs.aspectRatio, audioMode: "auto", subScale: null, subSizeStep: 5, subFont: null, subFontOverrideAss: false, mpvConfigLocation: "",
     }));
     ipcMain.handle(MPV.SET_CHAPTER_MARKERS, (_e, on) => setPref("chapterMarkers", !!on));
@@ -244,8 +251,12 @@ export function setupMpv() {
         path: cache.get("path") ?? null, timePos: num("time-pos"), duration: num("duration"),
         width: (cache.get("video-params") as any)?.w ?? null, height: (cache.get("video-params") as any)?.h ?? null,
     }));
+    ipcMain.handle(MPV.SET_SHADER_PRESET, (_e, id) => {
+        const success = id === "off" || id === "light" || id === "best";
+        if (success) setPref("upscaler", id);
+        return { success, preset: prefs.upscaler, shaderPresets: presets(), error: success ? null : `There is no upscaler called ${id} on Android` };
+    });
     // not in the Android player: the plugin API answers instead of failing
-    ipcMain.handle(MPV.SET_SHADER_PRESET, () => false);
     ipcMain.handle(MPV.SET_AUDIO_MODE, () => null);
     ipcMain.handle(MPV.SET_SUB_FONT, () => null);
     ipcMain.on(MPV.REQUEST_THUMBNAIL, (_e, time) => sendToPage(MPV.THUMBNAIL_READY, { time, dataUrl: "", width: 0, height: 0 }));

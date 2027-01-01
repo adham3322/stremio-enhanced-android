@@ -8,6 +8,7 @@ import android.os.Looper
 import android.view.SurfaceHolder
 import dev.jdtech.mpv.MPVLib
 import dev.jdtech.mpv.MPVLib.MpvEvent
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -45,10 +46,20 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
     private var aspect = "no"
     @Volatile private var described = false
     private val buffers = mutableMapOf<String, Size>()
+    // for upscale, on the worker only
+    private val shaders = File(context.filesDir, "shaders")
+    private var wanted = Upscaler.OFF
+    private var most = Upscaler.BEST   // less once the device turned out too slow
+    private var upscaler = Upscaler.OFF   // what this film gets
+    private var decoder = "mediacodec,mediacodec-copy"   // what the page asked for
+    private var screen = Size(0, 0)
+    private val slow = SlowDrawing()
+    private var sinceStart = 0
 
     init {
         val certs = File(context.filesDir, "cacert.pem")
         // on a full disk the ones from before do
+        try { writeShaders(context) } catch (e: IOException) { AppLog.warn("player", "shaders: ${e.message}") }
         try { writeCertificates(certs) } catch (e: IOException) { AppLog.warn("player", "certificates: ${e.message}") }
         mapOf(
             "config" to "no", "profile" to "fast", "vo" to "null", "gpu-context" to "android", "opengl-es" to "yes",
@@ -84,6 +95,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         if (name == "video-aspect-override") { run { aspect = value }; trimPadding() }
         else run {
             if (name == "time-pos") pageSeeks()
+            if (name == "hwdec") decoder = value
             mpv.setPropertyString(name, value)
         }
     }
@@ -156,6 +168,10 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
     }
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
         set("android-surface-size", "${width}x$height")
+        run {
+            // the largest it was: a small window is no reason to start the decoder again
+            if (width.toLong() * height > screen.width.toLong() * screen.height) { screen = Size(width, height); upscale() }
+        }
         // mpv goes by the height: upright, subtitles would fill the screen
         set("sub-font-size", "${if (height > width) SUBTITLES * width / height else SUBTITLES}")
     }
@@ -186,7 +202,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
             "$it ${of("video-params/w")}x${of("video-params/h")} ${of("video-params/gamma") ?: ""}, decoder ${of("hwdec-current") ?: "software"}"
         }
         val sound = of("current-tracks/audio/codec")?.let { "$it ${of("audio-params/channel-count")} channels, through ${of("current-ao")}" }
-        AppLog.info("player", "playing ${video ?: "no video"}; ${sound ?: "no sound"}")
+        AppLog.info("player", "playing ${video ?: "no video"}; ${sound ?: "no sound"}; upscaler ${upscaler.id}")
     } }
 
     /** Dolby Vision from UHD discs has two layers. mpv keeps frames back to pair them, and a decoder tied to the surface runs out. */
@@ -194,6 +210,60 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         if (mpv.getPropertyString("hwdec") != "no" && mpv.getPropertyString("current-tracks/video/dolby-vision-profile") == "7")
             mpv.setPropertyString("file-local-options/hwdec", "mediacodec-copy")
     } }
+
+    /** The choice in the page. A new one gets a new try, also on a device that was too slow. */
+    fun setUpscaler(level: Upscaler) { run {
+        if (wanted == level) return@run
+        wanted = level
+        most = Upscaler.BEST
+        upscale()
+    } }
+
+    /** Gives the film the shader that fits it, and with [Upscaler.BEST] a decoder that copies its frames. On the worker only. */
+    private fun upscale() {
+        fun number(name: String) = mpv.getPropertyString("current-tracks/video/$name")?.toIntOrNull() ?: 0
+        val now = Upscaler.pick(minOf(wanted, most), Size(number("demux-w"), number("demux-h")), screen)
+        if (now == upscaler) return
+        val before = upscaler
+        upscaler = now
+        slow.reset()
+        sinceStart = 0
+        mpv.setPropertyString("file-local-options/glsl-shaders", now.file?.let { File(shaders, it).path } ?: "")
+        // the network doubles the picture, and this fits it to the screen; the other one draws at the screen's size itself
+        mpv.setPropertyString("file-local-options/scale", if (now == Upscaler.BEST) "spline36" else "bilinear")
+        if (decoder != "no" && (now == Upscaler.BEST) != (before == Upscaler.BEST))
+            mpv.setPropertyString("file-local-options/hwdec", if (now == Upscaler.BEST) "mediacodec-copy" else decoder)
+    }
+
+    /** Once a second while the film runs: takes something lighter if frames are left out. On the worker only. */
+    private fun watchUpscaler() {
+        if (upscaler == Upscaler.OFF) return
+        val dropped = mpv.getPropertyString("frame-drop-count")?.toIntOrNull() ?: return
+        // the first seconds are rough on any device, and say nothing
+        if (++sinceStart == WARM) AppLog.info("player", "upscaler ${upscaler.id}: ${passes()}, $dropped frames left out so far")
+        if (sinceStart < WARM) return slow.reset()
+        if (!slow.next(dropped)) return
+        most = upscaler.lighter
+        AppLog.warn("player", "upscaler ${upscaler.id} is too slow here (${Build.MANUFACTURER} ${Build.MODEL}): ${most.id} from now on")
+        upscale()
+        report(JSONObject().put("type", "upscaler").put("now", most.id))
+    }
+
+    /** What the shader takes: "13 steps, 4.2 ms a frame". */
+    private fun passes(): String {
+        val all = try { JSONObject(mpv.getPropertyString("vo-passes") ?: "{}").optJSONArray("fresh") } catch (_: JSONException) { null } ?: return "no steps known"
+        val ours = (0 until all.length()).map(all::getJSONObject).filter { o -> SHADER_STEPS.any { it in o.optString("desc") } }
+        return "${ours.size} steps, ${"%.1f".format(java.util.Locale.ROOT, ours.sumOf { it.optDouble("avg", 0.0) } / 1e6)} ms a frame"
+    }
+
+    private fun writeShaders(context: Context) {
+        shaders.mkdirs()
+        for (name in Upscaler.entries.mapNotNull { it.file }) {
+            val text = context.assets.open("shaders/$name").use { it.readBytes() }
+            val file = File(shaders, name)
+            if (!file.exists() || !file.readBytes().contentEquals(text)) file.writeBytes(text)
+        }
+    }
 
     /**
      * Decoders work in blocks, so 1080 rows come as 1088. mpv draws the extra ones too, sometimes green, and squeezes the film
@@ -228,6 +298,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         val time = number("time-pos")
         val now = if (time == null || yes("core-idle") || yes("seeking") || yes("paused-for-cache")) null else Clock(time, number("audio-pts"))
         val output = mpv.getPropertyString("current-ao")
+        if (now != null) watchUpscaler()
         main.post {
             if (round != watchRound || worker.isShutdown) return@post
             stillFor = if (now != null && clockBefore?.let { abs(now.time - it.time) < STILL } == true) stillFor + 1 else 0
@@ -262,8 +333,8 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
 
     override fun event(eventId: Int) {
         val type = when (eventId) {
-            MpvEvent.MPV_EVENT_START_FILE -> { hdr = null; described = false; stillSaid = false; ownSeek = false; pageSeek = false; "start" }
-            MpvEvent.MPV_EVENT_FILE_LOADED -> { twoLayers(); "loaded" }
+            MpvEvent.MPV_EVENT_START_FILE -> { hdr = null; described = false; run { upscaler = Upscaler.OFF }; stillSaid = false; ownSeek = false; pageSeek = false; "start" }
+            MpvEvent.MPV_EVENT_FILE_LOADED -> { twoLayers(); run { upscale() }; "loaded" }
             MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> { pageSeek = false; if (paused) run { reportTime() }; trimPadding(); describe(); startWatch(); "restart" }
             else -> return
         }
@@ -336,6 +407,8 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         private const val GAMMA = "video-dec-params/gamma"
         private const val OLD_SOUND = "audiotrack,opensles"
         private const val STILL = 0.05   // seconds
+        private const val WARM = 4   // seconds
+        private val SHADER_STEPS = listOf("user shader", "user hook", "MAKO", "feature map", "mapping", "sub-band", "aggregation")
         private val BUFFER_SIZE = Regex("""Texture dimensions changed to (\d+)x(\d+)""")
     }
 }

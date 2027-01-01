@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Stremio Enhanced</string>
+    <string name="app_name">Stremio Upscaler</string>
     <string name="offline_title">Can\'t reach Stremio</string>
     <string name="offline_text">Check your connection, then try again.</string>
     <string name="try_again">Try again</string>

@@ -13,7 +13,7 @@ object MpvRules {
     private val TRACK = Regex("""[1-9]\d*""")
     private val ONLY_OFF = setOf("input-default-bindings", "input-vo-keyboard")
 
-    // no shaders on Android, so no glsl-shaders: its values are files
+    // no glsl-shaders: its values are files. The page picks one of the app's own by name instead (Upscaler.kt)
     val SET = """pause mute keepaspect osc sub-visibility secondary-sub-visibility sub-ass-force-margins sub-bold
         input-default-bindings input-vo-keyboard aid vid sid secondary-sid time-pos volume speed audio-delay sub-delay secondary-sub-delay
         sub-scale sub-pos secondary-sub-pos sub-font-size panscan brightness contrast saturation gamma hue video-zoom

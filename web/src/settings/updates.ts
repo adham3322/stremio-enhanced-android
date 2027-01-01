@@ -6,7 +6,7 @@ import { showMessage } from "../host/dialog";
 import { isNewer } from "../host/values";
 import { createVersionOption } from "./pageVersion";
 
-const REPO = "t6fb3m59/stremio-enhanced-android";
+const REPO = "adham3322/stremio-enhanced-android";
 export const renderPatchNotesMarkdown = (s = "") => Helpers.escapeHtml(s);
 export async function showPatchNotesModal() { tell("ui.open", `https://github.com/${REPO}/releases`); }
 
@@ -42,7 +42,7 @@ async function showLicenses(): Promise<void> {
 
 export function buildUpdatesCategoryContent(category: HTMLElement): void {
     category.appendChild(createOptionRow({
-        label: `Version ${boot.app.version}`, description: "An unofficial Android port by LogicalKarma. Not made by Stremio or by the author of Stremio Enhanced.",
+        label: `Version ${boot.app.version}`, description: "With an upscaler, built from LogicalKarma's unofficial Android port. Not made by Stremio, by LogicalKarma or by the author of Stremio Enhanced.",
         content: createButton({ label: "Check for updates", onClick: () => void checkClientUpdate(true) }),
     }));
     category.appendChild(createToggleOption({

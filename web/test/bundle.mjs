@@ -1,7 +1,7 @@
 // Bundles one module of src/ for Node, with a stand-in for the app behind it
 import { build } from "esbuild";
 
-export async function load(file, { files = {}, answer = () => true } = {}) {
+export async function load(file, { files = {}, answer = () => true, device = "phone" } = {}) {
     const sent = [];
     const port = {
         onmessage: null,
@@ -15,7 +15,7 @@ export async function load(file, { files = {}, answer = () => true } = {}) {
     };
     globalThis.window = globalThis;
     globalThis.__enhancedNative = port;
-    globalThis.__enhancedBoot = { files, app: { version: "1.2.3", server: "http://127.0.0.1:11480" } };
+    globalThis.__enhancedBoot = { files, app: { version: "1.2.3", server: "http://127.0.0.1:11480", device } };
     const out = await build({ entryPoints: [new URL(`../src/${file}`, import.meta.url).pathname], bundle: true, write: false, format: "esm", platform: "neutral", loader: { ".svg": "text" }, logLevel: "error" });
     const module = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].contents).toString("base64")}#${Math.random()}`);
     return { ...module, sent, event: (ev, d) => port.onmessage({ data: JSON.stringify({ ev, d }) }) };

@@ -1,3 +1,13 @@
+> [!IMPORTANT]
+> **A changed copy, not the original.** This fork of [Stremio Enhanced Android](https://github.com/t6fb3m59/stremio-enhanced-android) by LogicalKarma adds an upscaler to the player (changed by adham3322 from 1 January 2027, see the [changelog](CHANGELOG.md)). It installs as its own app, **Stremio Upscaler**. Please report problems with it [here](https://github.com/adham3322/stremio-enhanced-android/issues), not to the original author or to Stremio.
+>
+> | Upscaler | What it is | For |
+> |---|---|---|
+> | **Light** | [MAKO Scaler](https://github.com/eugeniosegala/MAKO), one quick pass | TV boxes, and the larger films on phones |
+> | **Best** | [FSRCNNX](https://github.com/igv/FSRCNN-TensorFlow), a small neural network | Phones, for films up to about 720p |
+>
+> Change it with the button in the player or in Settings, Player. It does nothing for films as large as the screen or for YouTube videos, which play in YouTube's own player.
+
 <h1><img src="assets/logo/logo.svg" width="48" align="absmiddle" alt=""> Stremio Enhanced Android</h1>
 
 [![CI](https://github.com/t6fb3m59/stremio-enhanced-android/actions/workflows/ci.yml/badge.svg)](https://github.com/t6fb3m59/stremio-enhanced-android/actions/workflows/ci.yml)
@@ -62,7 +72,7 @@ It installs next to the official Stremio app. To update by hand, install the new
 
 These parts of Stremio Enhanced aren't in this app:
 
-- **Upscaling shaders** such as Anime4K: small programs that the graphics chip runs on every frame to make a low-resolution video look sharper.
+- **The desktop's upscaling shaders** such as Anime4K. This fork has two of its own instead.
 - **Smooth motion,** which blends frames together on fast screens.
 - **Audio modes:** Night Mode makes loud scenes quieter and whispers louder, and Dialogue Boost lifts the voices.
 - **Previews on the seek bar,** and the overlay with playback statistics.

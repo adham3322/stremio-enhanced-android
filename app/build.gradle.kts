@@ -29,7 +29,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.github.t6fb3m59.stremioenhanced"
+        applicationId = "io.github.adham3322.stremioupscaler"   // its own app, beside the one it was made from
         minSdk = 26
         targetSdk = 36   // 37 would need a permission to reach streaming servers on the home network
         versionName = appVersion

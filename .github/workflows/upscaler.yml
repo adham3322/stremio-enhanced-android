@@ -1,0 +1,114 @@
+# This fork's own build: tests, an Android emulator that plays videos through the upscaler, and APKs to install
+name: Upscaler app
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the APKs as a release
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: upscaler-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  VERSION: 0.3.7-upscaler.1
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+      - run: npm ci && npm run check && npm test
+        working-directory: web
+      # Phones refuse an update signed with another key. Without the secrets this makes a key for one build only:
+      # good for a first try, but the next version then needs the app removed first.
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then base64 -d <<< "$KEYSTORE_BASE64" > "$RUNNER_TEMP/release.jks"
+          else
+            echo "::notice::No signing key in the secrets, so this build has a key of its own"
+            KEYSTORE_PASSWORD=$(openssl rand -hex 16)
+            keytool -genkeypair -keystore "$RUNNER_TEMP/release.jks" -storetype PKCS12 -storepass "$KEYSTORE_PASSWORD" -alias release -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=Stremio Upscaler test build"
+          fi
+          echo "::add-mask::$KEYSTORE_PASSWORD"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=release\n' "$RUNNER_TEMP/release.jks" "$KEYSTORE_PASSWORD" > "$RUNNER_TEMP/signing.properties"
+      - name: Unit tests, lint and signed APKs
+        run: SIGNING_PROPERTIES="$RUNNER_TEMP/signing.properties" ANDROID_NDK_ROOT="$ANDROID_NDK_LATEST_HOME" scripts/release.sh "$VERSION"
+      - name: A test build for the emulator
+        run: |
+          SIGNING_PROPERTIES="$RUNNER_TEMP/signing.properties" ANDROID_NDK_ROOT="$ANDROID_NDK_LATEST_HOME" ./gradlew -PappVersion="$VERSION" -Pabis=x86_64 -PpageDebugging :app:assembleRelease
+          mkdir -p emulator && cp app/build/outputs/apk/release/app-x86_64-release.apk emulator/test.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: apks, path: dist/, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        with: { name: emulator-apk, path: emulator/, if-no-files-found: error }
+
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with: { name: emulator-apk, path: emulator }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg
+      - name: Let the emulator use the processor directly
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Play videos through the upscaler
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: node test-device/play.mjs emulator/test.apk results
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: emulator-results, path: results/ }
+
+  publish:
+    needs: [build, emulator]
+    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: apks, path: dist }
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cp dist/*-armeabi-v7a.apk stremio-upscaler-tv-box.apk
+          cp dist/*-arm64-v8a.apk stremio-upscaler-phone.apk
+          sha256sum stremio-upscaler-*.apk > SHA256SUMS
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --prerelease --title "Stremio Upscaler $VERSION" --notes "Unofficial. **stremio-upscaler-phone.apk** is for phones and tablets, **stremio-upscaler-tv-box.apk** for TV boxes. See the README for what it does." stremio-upscaler-phone.apk stremio-upscaler-tv-box.apk SHA256SUMS

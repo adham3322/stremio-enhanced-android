@@ -212,6 +212,7 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
             "fs.delete" -> { files.delete(a.getString(0)); bridge.refresh() }
             "mpv.command" -> command(a.getJSONArray(0).let { l -> List(l.length(), l::getString) })
             "mpv.set" -> setProperty(a.getString(0), a.getString(1))
+            "mpv.upscaler" -> player.setUpscaler(Upscaler.of(a.getString(0)))
             "mpv.observe" -> {
                 require(MpvRules.read(a.getString(0))) { "mpv property refused: ${a.getString(0)}" }
                 player.observe(a.getString(0))

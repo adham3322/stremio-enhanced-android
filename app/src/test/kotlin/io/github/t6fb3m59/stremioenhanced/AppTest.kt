@@ -170,4 +170,39 @@ class AppTest {
         assertThrows(IOException::class.java) { PageVersions.unpack(zip("build/../../outside.js"), to) }
         assertFalse(File(folder.root.parentFile, "outside.js").exists())
     }
+
+    @Test fun upscalerFitsTheFilmAndTheScreen() {
+        val tv = Size(1920, 1080); val phone = Size(1440, 3120)   // held upright
+        fun pick(w: Upscaler, width: Int, height: Int, on: Size) = Upscaler.pick(w, Size(width, height), on)
+        assertEquals(Upscaler.BEST, pick(Upscaler.BEST, 720, 480, tv))
+        assertEquals(Upscaler.BEST, pick(Upscaler.BEST, 1280, 720, tv))
+        assertEquals(Upscaler.LIGHT, pick(Upscaler.LIGHT, 1280, 720, tv))
+        assertEquals("as large as the screen", Upscaler.OFF, pick(Upscaler.BEST, 1920, 1080, tv))
+        assertEquals("a wide film of that size", Upscaler.OFF, pick(Upscaler.BEST, 1920, 800, tv))
+        assertEquals("larger", Upscaler.OFF, pick(Upscaler.LIGHT, 3840, 2160, tv))
+        assertEquals("too large for the network", Upscaler.LIGHT, pick(Upscaler.BEST, 1920, 1080, phone))
+        assertEquals("the phone is turned for the film", Upscaler.BEST, pick(Upscaler.BEST, 854, 480, phone))
+        assertEquals("hardly smaller", Upscaler.OFF, pick(Upscaler.BEST, 1900, 1069, tv))
+        for (unknown in listOf(Size(0, 0), Size(0, 480))) assertEquals(Upscaler.OFF, Upscaler.pick(Upscaler.BEST, unknown, tv))
+        assertEquals(Upscaler.OFF, pick(Upscaler.BEST, 720, 480, Size(0, 0)))
+        assertEquals(Upscaler.OFF, pick(Upscaler.OFF, 720, 480, tv))
+    }
+
+    @Test fun upscalersAreKnownByName() {
+        for (u in Upscaler.entries) assertEquals(u, Upscaler.of(u.id))
+        for (bad in listOf("", "BEST", "../x", "/etc/x")) assertThrows(bad, IllegalArgumentException::class.java) { Upscaler.of(bad) }
+        assertEquals(listOf(Upscaler.OFF, Upscaler.OFF, Upscaler.LIGHT), Upscaler.entries.map { it.lighter })
+        for (file in Upscaler.entries.mapNotNull { it.file }) assertEquals(file, true, File("src/main/assets/shaders/$file").isFile)
+    }
+
+    @Test fun slowDrawingIsNoticedOnlyWhenItLasts() {
+        fun seconds(vararg dropped: Int): Int? { val s = SlowDrawing(); var sum = 0; s.next(0); dropped.forEachIndexed { i, d -> sum += d; if (s.next(sum)) return i }; return null }
+        assertEquals(4, seconds(9, 9, 9, 9, 9, 9))
+        assertNull("a hiccup", seconds(30, 20, 0, 0, 0, 0, 0, 0))
+        assertNull("now and then", seconds(9, 0, 9, 0, 9, 0, 9, 0, 9, 0, 9, 0))
+        assertNull("one or two are normal", seconds(2, 2, 2, 2, 2, 2, 2, 2, 2))
+        val s = SlowDrawing()
+        for (d in listOf(0, 9, 18, 27, 36)) assertFalse(s.next(d))
+        assertFalse("the count starts again with a new film", s.next(0))
+    }
 }

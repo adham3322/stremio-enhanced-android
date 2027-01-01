@@ -2,6 +2,20 @@
 
 All notable changes to this project are listed here. Versions follow [SemVer](https://semver.org); the release notes on GitHub carry the details.
 
+## 0.3.7-upscaler.1 (2027-01-01)
+
+The first version of this fork, made from 0.3.7.
+
+Added:
+
+- An upscaler for videos smaller than the screen: Light (MAKO Scaler) and Best (FSRCNNX). Phones and tablets start with Best, TVs with Light.
+- A button for it in the player, and the same choice in Settings, Player.
+- If the device can't keep up, the app changes to a lighter one by itself and says so.
+
+Changed:
+
+- It installs as its own app, Stremio Upscaler, and looks for updates in this fork.
+
 ## 0.3.7 (2026-12-29)
 
 Fixed:

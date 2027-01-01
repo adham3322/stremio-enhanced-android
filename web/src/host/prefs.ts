@@ -1,11 +1,17 @@
 // The player's own settings, next to the plugins on disk
+import { boot } from "../native";
 import { existsSync, readFileSync, writeFileSync, ROOT } from "../shims/fs";
 
 const FILE = ROOT + "player-settings.json";
+export type UpscalerLevel = "off" | "light" | "best";
 export interface PlayerPrefs {
     chapterMarkers: boolean; aspectRatio: string; decoder: "auto" | "software"; landscape: boolean; pip: boolean; background: boolean;
+    upscaler: UpscalerLevel;
 }
-const DEFAULTS: PlayerPrefs = { chapterMarkers: true, aspectRatio: "default", decoder: "auto", landscape: true, pip: true, background: false };
+const DEFAULTS: PlayerPrefs = {
+    chapterMarkers: true, aspectRatio: "default", decoder: "auto", landscape: true, pip: true, background: false,
+    upscaler: boot.app.device === "tv" ? "light" : "best",   // a TV box has a much smaller graphics chip than a phone
+};
 
 function read(): PlayerPrefs {
     try { return existsSync(FILE) ? { ...DEFAULTS, ...JSON.parse(readFileSync(FILE)) } : { ...DEFAULTS }; } catch { return { ...DEFAULTS }; }

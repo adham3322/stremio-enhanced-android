@@ -1,6 +1,7 @@
 import { createSelectOption, createToggleOption } from "@enhanced/components/ui-controls/uiControls";
 import { isChapterMarkersEnabled, setChapterMarkersEnabledState } from "@enhanced/preload/ui/player/chapterMarkers";
-import { prefs, setPref } from "../host/prefs";
+import { prefs, setPref, type UpscalerLevel } from "../host/prefs";
+import { LEVELS } from "../upscaler";
 import { boot } from "../native";
 
 export function buildPlayerCategoryContent(category: HTMLElement): void {
@@ -19,6 +20,11 @@ export function buildPlayerCategoryContent(category: HTMLElement): void {
         id: "aspectratioSelect", label: "Video aspect ratio", value: prefs.aspectRatio, description: "Fill crops the video to the screen.",
         options: [{ value: "default", label: "Default" }, ...["16:9", "16:10", "21:9", "4:3"].map((value) => ({ value, label: value })), { value: "fill", label: "Fill" }],
         onChange: (v: string) => setPref("aspectRatio", v),
+    }).row);
+    category.appendChild(createSelectOption({
+        id: "android-upscaler", label: "Upscaler", value: prefs.upscaler,
+        description: "Makes videos smaller than the screen sharper. Best needs a fast device and uses more battery. Also a button in the player.",
+        options: LEVELS, onChange: (v: string) => setPref("upscaler", v as UpscalerLevel),
     }).row);
     category.appendChild(createSelectOption({
         id: "android-decoder", label: "Video decoder", value: prefs.decoder,
