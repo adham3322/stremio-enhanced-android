@@ -1,0 +1,46 @@
+// What happens when a YouTube title is played inside the app, and why. It only looks: YouTube often refuses computers in data centres.
+// usage: node youtube.mjs test.apk results
+import { execFileSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { deflateSync } from "node:zlib";
+
+const [apk, out] = process.argv.slice(2);
+const APP = "io.github.adham3322.stremioupscaler.test";
+mkdirSync(out, { recursive: true });
+const adb = (...a) => execFileSync("adb", a, { maxBuffer: 1 << 28, timeout: 90000 });
+const text = (...a) => adb(...a).toString();
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+setTimeout(() => { console.log("too long"); process.exit(1); }, 480000);
+adb("install", "-r", apk);
+text("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed");
+text("shell", "monkey", "-p", APP, "-c", "android.intent.category.LAUNCHER", "1");
+await sleep(60000);
+const socket = /@(webview_devtools_remote_\d+)/.exec(text("shell", "cat", "/proc/net/unix"))[1];
+adb("forward", "tcp:9333", `localabstract:${socket}`);
+const tab = (await (await fetch("http://127.0.0.1:9333/json")).json()).find((t) => t.url.startsWith("https://web.stremio.com"));
+const ws = new WebSocket(tab.webSocketDebuggerUrl);
+await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
+let id = 0; const waiting = new Map(), frames = new Map();
+const send = (method, params = {}, sessionId) => new Promise((ok) => { waiting.set(++id, ok); ws.send(JSON.stringify({ id, method, params, sessionId })); setTimeout(() => ok({ late: true }), 20000); });
+ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.id) { waiting.get(m.id)?.(m.result ?? m.error); waiting.delete(m.id); return; }
+    if (m.method === "Target.attachedToTarget") { frames.set(m.params.sessionId, m.params.targetInfo.url); void send("Runtime.enable", {}, m.params.sessionId); }
+    if (m.method === "Network.requestWillBeSent" && /youtube\.com\/(embed|youtubei)/.test(m.params.request.url)) console.log("request", m.params.request.url.slice(0, 160), "referer:", m.params.request.headers.Referer);
+};
+const run = async (expression, session) => (await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }, session)).result?.value;
+await send("Network.enable");
+await send("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: false, flatten: true });
+for (const [name, video] of [["bunny", "aqz-KE-bpKQ"], ["ours", process.env.VIDEO ?? "hOF5GYLmwyo"]]) {
+    await run(`location.hash=${JSON.stringify(`#/player/${encodeURIComponent(deflateSync(JSON.stringify({ ytId: video })).toString("base64"))}`)}, 1`);
+    await sleep(25000);
+    writeFileSync(`${out}/youtube-${name}.png`, adb("exec-out", "screencap", "-p"));
+    console.log(`== ${name}`);
+    console.log("player says:", JSON.stringify(await run("document.querySelector('[class*=\"player-container\"]')?.innerText")));
+    console.log("frame:", await run("(() => { const f = document.querySelector('iframe'); if (!f) return 'none'; const r = f.getBoundingClientRect(), s = getComputedStyle(f); return JSON.stringify({ src: f.src, allow: f.allow, policy: f.referrerPolicy, size: [r.width, r.height], visibility: s.visibility, display: s.display, opacity: s.opacity }); })()"));
+    for (const [session, url] of frames) if (/youtube/.test(url)) console.log("inside:", url.slice(0, 120), JSON.stringify(await run("JSON.stringify({ text: document.body?.innerText?.slice(0, 400), referrer: document.referrer, video: [...document.querySelectorAll('video')].map((v) => [v.readyState, v.paused, v.currentTime, v.videoWidth, v.error?.code]) })", session)));
+    await run("history.back(), 1");
+    await sleep(4000);
+}
+console.log(text("logcat", "-d", "-s", "StremioEnhanced").split("\n").filter((l) => /page:/.test(l)).slice(-15).join("\n").slice(0, 3000));
+process.exit(0);

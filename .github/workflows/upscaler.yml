@@ -13,6 +13,11 @@ on:
         description: Only run the emulator test, on the app built by this run (its number)
         type: string
         default: ""
+      script:
+        description: Which emulator test
+        type: choice
+        options: [play, youtube]
+        default: play
 permissions:
   contents: read
   actions: read
@@ -99,7 +104,7 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: node test-device/play.mjs emulator/test.apk results
+          script: node test-device/${{ inputs.script == 'youtube' && 'youtube' || 'play' }}.mjs emulator/test.apk results
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: emulator-results, path: results/ }
