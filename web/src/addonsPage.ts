@@ -13,8 +13,10 @@ const TITLE = "Addon updates";
 const toast = (text: string, kind: "success" | "fail" | "info" = "info", time = 3000) => void Helpers.createToast("addon-updates", TITLE, text, kind, time);
 
 const many = (n: number) => n === 1 ? "1 addon" : `${n} addons`;
-const names = (list: Checked[]) => list.map((c) => c.addon.manifest.name).join(", ");
-const change = ({ addon, now }: Checked) => `• ${addon.manifest.name}: ${now!.version === addon.manifest.version ? `new details, still ${now!.version}` : `${addon.manifest.version} to ${now!.version}`}`;
+// kept apart from the text around it, or an Arabic name turns the version numbers around
+const nameOf = (c: Checked) => `\u2068${c.addon.manifest.name}\u2069`;
+const names = (list: Checked[]) => list.map(nameOf).join(", ");
+const change = ({ addon, now, state }: Checked) => `• ${nameOf({ addon, state })}: ${now!.version === addon.manifest.version ? `new details, still ${now!.version}` : `${addon.manifest.version} to ${now!.version}`}`;
 
 export function report(all: Checked[]): string {
     const of = (state: State) => all.filter((c) => c.state === state);
