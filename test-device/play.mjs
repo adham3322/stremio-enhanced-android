@@ -14,7 +14,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const problems = [];
 const began = Date.now();
 const note = (what) => console.log(`[${Math.round((Date.now() - began) / 1000)} s] ${what}`);
-// nothing may hang: a step that takes too long fails, and so does the whole test after ten minutes
+// nothing may hang: a step that takes too long fails, and so does the whole test after fourteen minutes
 const within = (promise, ms, what) => Promise.race([promise, sleep(ms).then(() => { throw new Error(`took too long: ${what}`); })]);
 const check = (ok, what) => { console.log(`${ok ? "ok  " : "FAIL"} ${what}`); if (!ok) problems.push(what); };
 
@@ -74,7 +74,7 @@ function finish() {
     log.kill();
     process.exit(failed || problems.length ? 1 : 0);
 }
-setTimeout(() => { failed = new Error("the whole test took too long"); try { shot("stuck"); } catch { /* then without */ } finish(); }, 600000);
+setTimeout(() => { failed = new Error("the whole test took too long"); try { shot("stuck"); } catch { /* then without */ } finish(); }, 840000);
 note("the app is starting");
 try {
     const run = await page();
@@ -138,14 +138,35 @@ try {
         const show = () => run("document.querySelector('[class*=\"player-container\"]')?.dispatchEvent(new MouseEvent('mousemove',{bubbles:true})), 1");
         await show(); await sleep(1000);
         shot("player");
-        const title = () => run("document.getElementById('enhanced-upscaler').title");
-        const before = await title();
+        const said = () => run("document.querySelector('.enhanced-upscaler-menu-layer p')?.innerText ?? ''");
+        const pick = async (choice) => { await run(`document.querySelector('[data-choice="${choice}"]').click(), 1`); await sleep(1500); };
+        const until = async (what) => { for (let i = 0; i < 40; i++) { const t = await said(); if (what.test(t)) return t; await sleep(1000); } return said(); };
+        const flat = (t) => t.replace(/\n/g, " | ");
         await show();
         await run("document.getElementById('enhanced-upscaler').click(), 1");
-        await sleep(700);
-        const after = await title();
-        shot("player-pressed");
-        check(before !== after, `pressing it changes the upscaler: ${before} -> ${after}`);
+        const first = await until(/drawn at/);
+        check(/Video 640 × 360, drawn at 1920 × 1080/.test(first), `the panel says what is going on: ${flat(first)}`);
+        shot("panel");
+        await pick("upscaler:light");
+        await pick("upscaleTo:2160");
+        const four = await until(/drawn at 3840/);
+        check(/drawn at 3840 × 2160/.test(four) && /This screen shows 1080p/.test(four), `4K is really drawn: ${flat(four)}`);
+        await pick("upscalerSharpness:40");
+        await pick("upscalerExact:true");
+        check(/Light is working: 1 steps/.test(await until(/Light is working: 1/)), `another sharpness, and exactly what was chosen: ${flat(await said())}`);
+        shot("panel-4k");
+        await pick("upscaler:best");
+        const best = await until(/Best is working: 1[0-9]/);
+        check(/Best is working: 14 steps/.test(best), `Best in 4K: ${flat(best)}`);
+        await sleep(12000);
+        check(/Best is working/.test(await said()), "with the limits off, a slow device keeps what was chosen");
+        await pick("upscaleTo:1440");
+        check(/drawn at 2560 × 1440/.test(await until(/drawn at 2560/)), `1440p: ${flat(await said())}`);
+        await pick("upscaleTo:0");
+        check(/drawn at 1920 × 1080/.test(await until(/drawn at 1920/)), `back to the screen's own size: ${flat(await said())}`);
+        for (const [choice, value] of [["upscalerExact", "false"], ["upscalerSharpness", "80"]]) await pick(`${choice}:${value}`);
+        await run("document.querySelector('.enhanced-dismiss-button').click(), 1");
+        check(!await run("!!document.querySelector('.enhanced-upscaler-menu-layer')"), "the panel closes");
     }
 
     // the addon updater, on two addons of our own that were installed as older versions

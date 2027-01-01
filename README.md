@@ -8,7 +8,7 @@
 >
 > It also has an **addon updater**: a button on the Addons page that updates every installed addon at once.
 >
-> Change the upscaler with the button in the player or in Settings, Player. It does nothing for films as large as the screen or for YouTube videos, which play in YouTube's own player.
+> The button in the player opens its panel: the method, the size to draw at (up to 4K), the sharpness, and the automatic limits. The same is in Settings, Player. It does nothing for films that are already that large or for YouTube videos, which play in YouTube's own player.
 
 <h1><img src="assets/logo/logo.svg" width="48" align="absmiddle" alt=""> Stremio Enhanced Android</h1>
 

@@ -24,9 +24,10 @@ enum class Upscaler(val file: String?) {
 
         /**
          * What a [film] gets on a [screen], when [wanted] is chosen. A film as large as the screen gets none: even an idle shader
-         * makes mpv draw the slow way, which a TV box notices in 4K. A size mpv doesn't know yet is 0.
+         * makes mpv draw the slow way, which a TV box notices in 4K. A size mpv doesn't know yet is 0. [exact]: the user said so,
+         * and large films get the network as well.
          */
-        fun pick(wanted: Upscaler, film: Size, screen: Size): Upscaler {
+        fun pick(wanted: Upscaler, film: Size, screen: Size, exact: Boolean = false): Upscaler {
             if (wanted == OFF || film.width <= 0 || film.height <= 0 || screen.width <= 0 || screen.height <= 0) return OFF
             // the film is watched lying down, whichever way the phone is held now
             val long = max(screen.width, screen.height).toDouble()
@@ -34,9 +35,27 @@ enum class Upscaler(val file: String?) {
             val scale = min(long / film.width, short / film.height)
             return when {
                 scale < 1.05 -> OFF
-                wanted == BEST && scale > 1.3 && film.width * film.height <= MOST_FOR_BEST -> BEST
+                wanted == BEST && scale > 1.3 && (exact || film.width * film.height <= MOST_FOR_BEST) -> BEST
                 else -> LIGHT
             }
+        }
+
+        /** MAKO Scaler's text with another sharpness, in percent. */
+        fun sharpened(text: String, percent: Int): String {
+            val line = Regex("""(?m)^#define SHARPNESS .*$""")
+            check(line.containsMatchIn(text)) { "the shader has no sharpness" }
+            return line.replace(text, "#define SHARPNESS ${percent / 100}.${"%02d".format(java.util.Locale.ROOT, percent % 100)}")
+        }
+
+        /**
+         * How large to draw for a [target] of so many lines ("4K" is 2160), on a view of this size. Android fits it to the screen,
+         * which on a TV can have more points than the apps on it see. Null is the view's own size, for a target of 0.
+         */
+        fun surface(view: Size, target: Int): Size? {
+            val short = min(view.width, view.height)
+            if (target !in 480..2160 || short <= 0 || target == short) return null
+            fun fit(side: Int) = min(8192, (side.toLong() * target / short).toInt() / 2 * 2)
+            return Size(fit(view.width), fit(view.height))
         }
     }
 }

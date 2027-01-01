@@ -32,6 +32,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Rational
+import android.view.Display
 import android.view.InputDevice
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
@@ -89,6 +90,8 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
     private var active = false      // a file is loaded
     private var covered = 0         // pixels of the page under the keyboard
     private var small = false       // in the small window, or on the way there
+    private var target = 0          // how many lines to draw the film with, or 0 for the screen's own
+    private var drawn: Size? = null // what the surface was asked to be
     private var forced: Boolean? = null   // the full screen button, until the player opens or closes
 
     private var held = false   // left the app with background sound off: nothing in the page may start it again
@@ -164,6 +167,7 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
                 }
             })
             holder.addCallback(player)
+            addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> post(::fitFilm) }
         }
         root.addView(film, MATCH_PARENT, MATCH_PARENT)
         root.addView(lastFrame, MATCH_PARENT, MATCH_PARENT)
@@ -212,7 +216,18 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
             "fs.delete" -> { files.delete(a.getString(0)); bridge.refresh() }
             "mpv.command" -> command(a.getJSONArray(0).let { l -> List(l.length(), l::getString) })
             "mpv.set" -> setProperty(a.getString(0), a.getString(1))
-            "mpv.upscaler" -> player.setUpscaler(Upscaler.of(a.getString(0)))
+            "mpv.upscaler" -> {
+                val level = Upscaler.of(a.getString(0))
+                target = a.optInt(1, 0)
+                fitFilm()
+                player.setUpscaler(level, a.optInt(2, 80), a.optBoolean(3, false))
+            }
+            "mpv.upscaler.state" -> {
+                fun lines(mode: Display.Mode) = minOf(mode.physicalWidth, mode.physicalHeight)
+                @Suppress("DEPRECATION") val screen = film.display ?: windowManager.defaultDisplay
+                val now = lines(screen.mode); val most = screen.supportedModes.maxOfOrNull(::lines) ?: now
+                return player.upscalerState { reply.send(it.put("screen", now).put("screenMost", most), null) }
+            }
             "mpv.observe" -> {
                 require(MpvRules.read(a.getString(0))) { "mpv property refused: ${a.getString(0)}" }
                 player.observe(a.getString(0))
@@ -342,6 +357,18 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
         if (e.getString("type") == "prop" && e.getString("name") == "pause") updatePlayback()
     }
 
+    /** Draws the film as large as the upscaler's setting says. Android fits it to the screen. */
+    private fun fitFilm() {
+        val view = Size(film.width, film.height)
+        if (view.width <= 0 || view.height <= 0) return
+        val size = if (small) null else Upscaler.surface(view, target)
+        if (size != drawn) {
+            drawn = size
+            if (size == null) film.holder.setSizeFromLayout() else film.holder.setFixedSize(size.width, size.height)
+        }
+        if (!small) player.setScreen(size ?: view)
+    }
+
     private fun showFilm() = lastFrame.clearWhenDrawn(film.holder.surface, player::hasPicture, player::askForPicture)
 
     private fun setPaused(paused: Boolean, unplugged: Boolean = false) =
@@ -421,6 +448,7 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
     private fun setSmall(on: Boolean) {
         if (on == small) return
         small = on
+        fitFilm()
         bridge.event("pip", JSONObject().put("on", on))
     }
 

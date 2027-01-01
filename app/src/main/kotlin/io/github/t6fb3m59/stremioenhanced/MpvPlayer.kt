@@ -50,7 +50,10 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
     private val shaders = File(context.filesDir, "shaders")
     private var wanted = Upscaler.OFF
     private var most = Upscaler.BEST   // less once the device turned out too slow
+    private var exact = false   // the choice counts as it is, however slow
+    private var sharpness = 80   // of LIGHT, in percent
     private var upscaler = Upscaler.OFF   // what this film gets
+    private var shader = ""
     private var decoder = "mediacodec,mediacodec-copy"   // what the page asked for
     private var screen = Size(0, 0)
     private val slow = SlowDrawing()
@@ -168,10 +171,6 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
     }
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
         set("android-surface-size", "${width}x$height")
-        run {
-            // the largest it was: a small window is no reason to start the decoder again
-            if (width.toLong() * height > screen.width.toLong() * screen.height) { screen = Size(width, height); upscale() }
-        }
         // mpv goes by the height: upright, subtitles would fill the screen
         set("sub-font-size", "${if (height > width) SUBTITLES * width / height else SUBTITLES}")
     }
@@ -212,23 +211,40 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
     } }
 
     /** The choice in the page. A new one gets a new try, also on a device that was too slow. */
-    fun setUpscaler(level: Upscaler) { run {
-        if (wanted == level) return@run
+    fun setUpscaler(level: Upscaler, sharp: Int, exactly: Boolean) { run {
+        if (wanted == level && sharpness == sharp && exact == exactly) return@run
         wanted = level
+        sharpness = sharp.coerceIn(0, 100)
+        exact = exactly
         most = Upscaler.BEST
         upscale()
+    } }
+
+    /** How large the film is drawn. The small window doesn't count: it's no reason to start the decoder again. */
+    fun setScreen(size: Size) { run { if (size != screen) { screen = size; most = Upscaler.BEST; upscale() } } }
+
+    /** What is going on, for the panel in the player. */
+    fun upscalerState(done: (JSONObject) -> Unit) { run {
+        fun number(name: String) = mpv.getPropertyString(name)?.toDoubleOrNull()?.toInt() ?: 0
+        val out = JSONObject().put("now", upscaler.id).put("width", number("video-params/w")).put("height", number("video-params/h"))
+            .put("outWidth", number("osd-dimensions/w") - number("osd-dimensions/ml") - number("osd-dimensions/mr"))
+            .put("outHeight", number("osd-dimensions/h") - number("osd-dimensions/mt") - number("osd-dimensions/mb"))
+            .put("dropped", number("frame-drop-count")).put("steps", if (upscaler == Upscaler.OFF) "" else passes())
+        done(out)
     } }
 
     /** Gives the film the shader that fits it, and with [Upscaler.BEST] a decoder that copies its frames. On the worker only. */
     private fun upscale() {
         fun number(name: String) = mpv.getPropertyString("current-tracks/video/$name")?.toIntOrNull() ?: 0
-        val now = Upscaler.pick(minOf(wanted, most), Size(number("demux-w"), number("demux-h")), screen)
-        if (now == upscaler) return
+        val now = Upscaler.pick(minOf(wanted, most), Size(number("demux-w"), number("demux-h")), screen, exact)
+        val file = shaderFile(now)
+        if (now == upscaler && file == shader) return
         val before = upscaler
         upscaler = now
+        shader = file
         slow.reset()
         sinceStart = 0
-        mpv.setPropertyString("file-local-options/glsl-shaders", now.file?.let { File(shaders, it).path } ?: "")
+        mpv.setPropertyString("file-local-options/glsl-shaders", file)
         // the network doubles the picture, and this fits it to the screen; the other one draws at the screen's size itself
         mpv.setPropertyString("file-local-options/scale", if (now == Upscaler.BEST) "spline36" else "bilinear")
         if (decoder != "no" && (now == Upscaler.BEST) != (before == Upscaler.BEST))
@@ -241,7 +257,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         val dropped = mpv.getPropertyString("frame-drop-count")?.toIntOrNull() ?: return
         // the first seconds are rough on any device, and say nothing
         if (++sinceStart == WARM) AppLog.info("player", "upscaler ${upscaler.id}: ${passes()}, $dropped frames left out so far")
-        if (sinceStart < WARM) return slow.reset()
+        if (sinceStart < WARM || exact) return slow.reset()
         if (!slow.next(dropped)) return
         most = upscaler.lighter
         AppLog.warn("player", "upscaler ${upscaler.id} is too slow here (${Build.MANUFACTURER} ${Build.MODEL}): ${most.id} from now on")
@@ -257,7 +273,19 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         return "${ours.size} steps" + if (time > 0) ", ${"%.1f".format(java.util.Locale.ROOT, time)} ms a frame" else ""
     }
 
+    /** mpv knows a shader by its name, so each sharpness is a file of its own. */
+    private fun shaderFile(level: Upscaler): String {
+        val file = File(shaders, level.file ?: return "")
+        if (level != Upscaler.LIGHT || sharpness == 80) return file.path
+        val own = File(shaders, "${file.nameWithoutExtension}-$sharpness.glsl")
+        return try {
+            if (!own.exists()) own.writeText(Upscaler.sharpened(file.readText(), sharpness))
+            own.path
+        } catch (e: IOException) { AppLog.warn("player", "shaders: ${e.message}"); file.path }
+    }
+
     private fun writeShaders(context: Context) {
+        shaders.deleteRecursively()   // those of an older version
         shaders.mkdirs()
         for (name in Upscaler.entries.mapNotNull { it.file }) {
             val text = context.assets.open("shaders/$name").use { it.readBytes() }
@@ -334,7 +362,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
 
     override fun event(eventId: Int) {
         val type = when (eventId) {
-            MpvEvent.MPV_EVENT_START_FILE -> { hdr = null; described = false; run { upscaler = Upscaler.OFF }; stillSaid = false; ownSeek = false; pageSeek = false; "start" }
+            MpvEvent.MPV_EVENT_START_FILE -> { hdr = null; described = false; run { upscaler = Upscaler.OFF; shader = "" }; stillSaid = false; ownSeek = false; pageSeek = false; "start" }
             MpvEvent.MPV_EVENT_FILE_LOADED -> { twoLayers(); run { upscale() }; "loaded" }
             MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> { pageSeek = false; if (paused) run { reportTime() }; trimPadding(); describe(); startWatch(); "restart" }
             else -> return

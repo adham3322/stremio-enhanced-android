@@ -20,7 +20,7 @@ concurrency:
   group: upscaler-${{ github.ref }}
   cancel-in-progress: true
 env:
-  VERSION: 0.3.7-upscaler.2
+  VERSION: 0.3.7-upscaler.3
 
 jobs:
   build:
@@ -73,7 +73,7 @@ jobs:
     needs: build
     if: ${{ !cancelled() && (needs.build.result == 'success' || inputs.from_run) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 22
+    timeout-minutes: 26
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4

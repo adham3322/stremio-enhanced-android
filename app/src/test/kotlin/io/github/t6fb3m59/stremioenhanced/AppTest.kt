@@ -205,4 +205,31 @@ class AppTest {
         for (d in listOf(0, 9, 18, 27, 36)) assertFalse(s.next(d))
         assertFalse("the count starts again with a new film", s.next(0))
     }
+
+    @Test fun upscalerDrawsAsLargeAsAsked() {
+        assertEquals("the screen's own", null, Upscaler.surface(Size(1920, 1080), 0))
+        assertEquals("already that", null, Upscaler.surface(Size(1920, 1080), 1080))
+        assertEquals(Size(3840, 2160), Upscaler.surface(Size(1920, 1080), 2160))
+        assertEquals("a long phone", Size(4680, 2160), Upscaler.surface(Size(2340, 1080), 2160))
+        assertEquals("held upright", Size(2160, 4680), Upscaler.surface(Size(1080, 2340), 2160))
+        assertEquals("less than the screen", Size(2340, 1080), Upscaler.surface(Size(3120, 1440), 1080))
+        for (bad in listOf(-1, 5, 99999)) assertNull(Upscaler.surface(Size(1920, 1080), bad))
+        assertNull(Upscaler.surface(Size(0, 0), 2160))
+    }
+
+    @Test fun upscalerDoesExactlyWhatIsChosen() {
+        val fourK = Size(3840, 2160); val full = Size(1920, 1080)
+        assertEquals(Upscaler.LIGHT, Upscaler.pick(Upscaler.BEST, full, fourK))
+        assertEquals(Upscaler.BEST, Upscaler.pick(Upscaler.BEST, full, fourK, exact = true))
+        assertEquals("nothing to make larger", Upscaler.OFF, Upscaler.pick(Upscaler.BEST, fourK, fourK, exact = true))
+    }
+
+    @Test fun sharpnessGoesIntoTheShader() {
+        val text = File("src/main/assets/shaders/mako-scaler.glsl").readText()
+        for ((percent, value) in listOf(0 to "0.00", 5 to "0.05", 40 to "0.40", 100 to "1.00")) {
+            val out = Upscaler.sharpened(text, percent)
+            assertEquals(1, Regex("(?m)^#define SHARPNESS ${Regex.escape(value)}$").findAll(out).count())
+            assertEquals(text.lines().size, out.lines().size)
+        }
+    }
 }

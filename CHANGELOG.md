@@ -2,6 +2,17 @@
 
 All notable changes to this project are listed here. Versions follow [SemVer](https://semver.org); the release notes on GitHub carry the details.
 
+## 0.3.7-upscaler.3 (2027-01-01)
+
+Added:
+
+- Full control over the upscaler, in a panel in the player and in the settings: the method, how large to draw (the screen's own size, 1080p, 1440p or 4K), the sharpness of Light, and whether the app may take something lighter by itself.
+- The panel says what size the video has, what size it's drawn at, and how many frames were left out.
+
+Fixed:
+
+- An Arabic addon name no longer turns the version numbers around in the addon updater.
+
 ## 0.3.7-upscaler.2 (2027-01-01)
 
 Added:

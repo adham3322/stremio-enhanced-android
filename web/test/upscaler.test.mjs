@@ -18,3 +18,10 @@ test("a TV starts with the light one", async () => {
     const tv = await load("host/prefs.ts", { device: "tv" });
     assert.equal(tv.prefs.upscaler, "light");
 });
+
+test("the app hears every choice", async () => {
+    const p = await load("host/prefs.ts");
+    for (const [key, value] of [["upscaleTo", 2160], ["upscalerSharpness", 40], ["upscalerExact", true]]) p.setPref(key, value);
+    const saved = JSON.parse(p.sent.filter(([m]) => m === "fs.write").pop()[2]);
+    assert.deepEqual([saved.upscaleTo, saved.upscalerSharpness, saved.upscalerExact], [2160, 40, true]);
+});
