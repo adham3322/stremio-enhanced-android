@@ -42,6 +42,13 @@ for (const [name, video] of [["bunny", "aqz-KE-bpKQ"], ["ours", process.env.VIDE
     console.log("player says:", JSON.stringify(await run("document.querySelector('[class*=\"player-container\"]')?.innerText")));
     console.log("frame:", await run("(() => { const f = document.querySelector('iframe'); if (!f) return 'none'; const r = f.getBoundingClientRect(), s = getComputedStyle(f); return JSON.stringify({ src: f.src, allow: f.allow, policy: f.referrerPolicy, size: [r.width, r.height], visibility: s.visibility, display: s.display, opacity: s.opacity }); })()"));
     for (const [session, url] of frames) if (/youtube/.test(url)) console.log("inside:", url.slice(0, 120), JSON.stringify(await run("JSON.stringify({ text: document.body?.innerText?.slice(0, 400), referrer: document.referrer, video: [...document.querySelectorAll('video')].map((v) => [v.readyState, v.paused, v.currentTime, v.videoWidth, v.error?.code]) })", session)));
+    // the words YouTube itself puts in its frame: the reason for a refusal
+    const all = (t) => [t.frame, ...(t.childFrames ?? []).flatMap(all)];
+    for (const f of all((await send("Page.getFrameTree")).frameTree ?? { frame: { url: "" } })) if (/youtube/.test(f.url)) {
+        const world = await send("Page.createIsolatedWorld", { frameId: f.id });
+        const said = await send("Runtime.evaluate", { contextId: world.executionContextId, returnByValue: true, expression: "JSON.stringify({ text: document.body?.innerText?.slice(0, 500), referrer: document.referrer })" });
+        console.log("youtube says:", f.url.slice(0, 50), said.result?.value);
+    }
     await run("history.back(), 1");
     await sleep(4000);
 }
