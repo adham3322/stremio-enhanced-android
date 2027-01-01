@@ -20,7 +20,7 @@ concurrency:
   group: upscaler-${{ github.ref }}
   cancel-in-progress: true
 env:
-  VERSION: 0.3.7-upscaler.1
+  VERSION: 0.3.7-upscaler.2
 
 jobs:
   build:
@@ -44,23 +44,22 @@ jobs:
           cache-provider: basic
       - run: npm ci && npm run check && npm test
         working-directory: web
-      # Phones refuse an update signed with another key. Without the secrets this makes a key for one build only:
-      # good for a first try, but the next version then needs the app removed first.
+      # Phones refuse an update signed with another key, so it's always the one in signing/key.enc (signing-key.yml made it).
+      # Without it this makes one for this build only, and the app has to be removed before another version goes on.
       - name: Signing key
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then base64 -d <<< "$KEYSTORE_BASE64" > "$RUNNER_TEMP/release.jks"
+          if [ -f signing/key.enc ] && [ -n "$SIGNING_PASSWORD" ]; then scripts/signing-key.sh open signing/key.enc "$RUNNER_TEMP"
           else
-            echo "::notice::No signing key in the secrets, so this build has a key of its own"
-            KEYSTORE_PASSWORD=$(openssl rand -hex 16)
-            keytool -genkeypair -keystore "$RUNNER_TEMP/release.jks" -storetype PKCS12 -storepass "$KEYSTORE_PASSWORD" -alias release -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=Stremio Upscaler test build"
+            echo "::warning::No lasting key: this build can't update another one"
+            export SIGNING_PASSWORD; SIGNING_PASSWORD=$(openssl rand -hex 32)
+            scripts/signing-key.sh make "$RUNNER_TEMP/once.enc" && scripts/signing-key.sh open "$RUNNER_TEMP/once.enc" "$RUNNER_TEMP"
           fi
-          echo "::add-mask::$KEYSTORE_PASSWORD"
-          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=release\n' "$RUNNER_TEMP/release.jks" "$KEYSTORE_PASSWORD" > "$RUNNER_TEMP/signing.properties"
       - name: Unit tests, lint and signed APKs
         run: SIGNING_PROPERTIES="$RUNNER_TEMP/signing.properties" ANDROID_NDK_ROOT="$ANDROID_NDK_LATEST_HOME" scripts/release.sh "$VERSION"
+      - name: Who signed them
+        run: for f in dist/*.apk; do echo "$f"; "$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner" verify --print-certs "$f" | grep -E "certificate (DN|SHA-256)"; done
       - name: A test build for the emulator
         run: |
           SIGNING_PROPERTIES="$RUNNER_TEMP/signing.properties" ANDROID_NDK_ROOT="$ANDROID_NDK_LATEST_HOME" ./gradlew -PappVersion="$VERSION" -Pabis=x86_64 -PpageDebugging :app:assembleRelease

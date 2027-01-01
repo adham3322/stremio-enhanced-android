@@ -2,6 +2,12 @@
 
 All notable changes to this project are listed here. Versions follow [SemVer](https://semver.org); the release notes on GitHub carry the details.
 
+## 0.3.7-upscaler.2 (2027-01-01)
+
+Changed:
+
+- Signed with a lasting key, so later versions install over this one. The first version has to be removed once.
+
 ## 0.3.7-upscaler.1 (2027-01-01)
 
 The first version of this fork, made from 0.3.7.

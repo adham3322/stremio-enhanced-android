@@ -1,0 +1,25 @@
+# Run by hand, once: makes the app's signing key and keeps it in signing/key.enc, locked with the SIGNING_PASSWORD secret.
+# Android installs a new version over an old one only if both are signed with the same key.
+name: Make the signing key
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Make it, lock it and keep it
+        env:
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          [ ! -e signing/key.enc ] || { echo "::error::There is a key already. Another one would make every installed app impossible to update."; exit 1; }
+          [ -n "$SIGNING_PASSWORD" ] || { echo "::error::There is no SIGNING_PASSWORD secret"; exit 1; }
+          [ "${#SIGNING_PASSWORD}" -ge 24 ] || { echo "::error::SIGNING_PASSWORD is too short for a key that anyone can download. Use at least 30 random letters and numbers."; exit 1; }
+          scripts/signing-key.sh make signing/key.enc
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add signing/key.enc
+          git commit -qm "The app's signing key, locked with the SIGNING_PASSWORD secret"
+          git push -q
