@@ -110,8 +110,8 @@ check(press(xml, "Settings"), "its settings open");
 xml = await see(/Allow from this source/i);
 shot("allow");
 check(press(xml, "Allow from this source"), "and have the switch");
-await sleep(2000);
-text("shell", "input", "keyevent", "BACK");
+await sleep(3000);
+for (let i = 0; i < 6 && /Allow from this source/.test(words(screen())); i++) { text("shell", "input", "keyevent", "KEYCODE_BACK"); await sleep(3000); }
 xml = await see(/Do you want to update|Update this app|^Update$|\| Update/i);
 console.log("Android says:", words(xml));
 shot("ask");
