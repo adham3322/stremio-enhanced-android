@@ -16,7 +16,7 @@ on:
       script:
         description: Which emulator test
         type: choice
-        options: [play, youtube]
+        options: [play, youtube, pixels, pixels-tv]
         default: play
 permissions:
   contents: read
@@ -102,9 +102,9 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: ${{ inputs.script == 'pixels-tv' && '-skin 3840x2160' || '' }} -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: node test-device/${{ inputs.script == 'youtube' && 'youtube' || 'play' }}.mjs emulator/test.apk results
+          script: ${{ inputs.script == 'pixels-tv' && 'TV=1' || '' }} node test-device/${{ inputs.script == 'pixels-tv' && 'pixels' || inputs.script || 'play' }}.mjs emulator/test.apk results
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: emulator-results, path: results/ }
