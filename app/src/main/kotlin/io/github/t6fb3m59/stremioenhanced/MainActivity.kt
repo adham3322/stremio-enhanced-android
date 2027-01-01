@@ -91,6 +91,7 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
     private var covered = 0         // pixels of the page under the keyboard
     private var small = false       // in the small window, or on the way there
     private var target = 0          // how many lines to draw the film with, or 0 for the screen's own
+    private var exact = false       // also when the screen shows less than that
     private var drawn: Size? = null // what the surface was asked to be
     private var forced: Boolean? = null   // the full screen button, until the player opens or closes
 
@@ -219,13 +220,12 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
             "mpv.upscaler" -> {
                 val level = Upscaler.of(a.getString(0))
                 target = a.optInt(1, 0)
+                exact = a.optBoolean(2, false)
                 fitFilm()
-                player.setUpscaler(level, a.optInt(2, 80), a.optBoolean(3, false))
+                player.setUpscaler(level, exact, a.optBoolean(3, false))
             }
             "mpv.upscaler.state" -> {
-                fun lines(mode: Display.Mode) = minOf(mode.physicalWidth, mode.physicalHeight)
-                @Suppress("DEPRECATION") val screen = film.display ?: windowManager.defaultDisplay
-                val now = lines(screen.mode); val most = screen.supportedModes.maxOfOrNull(::lines) ?: now
+                val now = lines(screen().mode); val most = screen().supportedModes.maxOfOrNull(::lines) ?: now
                 return player.upscalerState { reply.send(it.put("screen", now).put("screenMost", most), null) }
             }
             "mpv.observe" -> {
@@ -357,11 +357,14 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
         if (e.getString("type") == "prop" && e.getString("name") == "pause") updatePlayback()
     }
 
+    private fun lines(mode: Display.Mode) = minOf(mode.physicalWidth, mode.physicalHeight)
+    @Suppress("DEPRECATION") private fun screen(): Display = film.display ?: windowManager.defaultDisplay
+
     /** Draws the film as large as the upscaler's setting says. Android fits it to the screen. */
     private fun fitFilm() {
         val view = Size(film.width, film.height)
         if (view.width <= 0 || view.height <= 0) return
-        val size = if (small) null else Upscaler.surface(view, target)
+        val size = if (small) null else Upscaler.surface(view, Upscaler.lines(target, lines(screen().mode), exact))
         if (size != drawn) {
             drawn = size
             if (size == null) film.holder.setSizeFromLayout() else film.holder.setFixedSize(size.width, size.height)

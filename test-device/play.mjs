@@ -37,6 +37,7 @@ let said = "";
 log.stdout.on("data", (d) => { said += d; });
 text("shell", "settings", "put", "global", "hide_error_dialogs", "1");   // the emulator's own launcher is too slow at times
 text("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed");
+try { text("shell", "pm", "disable-user", "--user", "0", "com.google.android.apps.nexuslauncher"); } catch { /* another home screen */ }   // too slow here, and says so over the picture
 text("shell", "settings", "put", "system", "accelerometer_rotation", "0");
 text("shell", "settings", "put", "system", "user_rotation", "1");
 text("shell", "monkey", "-p", APP, "-c", "android.intent.category.LAUNCHER", "1");
@@ -107,7 +108,7 @@ try {
 
     // only the film: Stremio's page goes out of the way
     await run("document.documentElement.style.cssText='background:transparent!important';document.body.style.cssText='visibility:hidden;background:transparent!important',1");
-    for (const [level, film] of [["off", "small"], ["light", "small"], ["best", "small"], ["best", "large"]]) {
+    for (const [level, film] of [["off", "small"], ["small", "small"], ["large", "small"], ["large", "large"]]) {
         await tell("mpv.upscaler", level);
         const expected = film === "large" ? "off" : level;
         const lines = await since(() => tell("mpv.command", ["loadfile", `http://10.0.2.2:8099/${film}.mp4`, "replace"]), expected === "off" ? /upscaler off/ : /upscaler \w+: \d+ steps?/);
@@ -119,8 +120,8 @@ try {
         check(lines.includes(`upscaler ${expected}`), `${film} video with ${level}: the player chose ${expected}`);
         if (expected !== "off") {
             const steps = Number(/upscaler \w+: (\d+) steps?/.exec(lines)?.[1] ?? 0);
-            check(expected === "best" ? steps >= 10 : steps >= 1, `${film} video with ${level}: ${steps} upscaler steps were drawn`);
-            if (expected === "best") check(/decoder (mediacodec-copy|software)/.test(lines), "the decoder copies its frames for Best");
+            check(steps === (expected === "large" ? 26 : 14), `${film} video with ${level}: ${steps} upscaler steps were drawn`);
+            check(/decoder (mediacodec-copy|software)/.test(lines), "the decoder copies its frames");
         }
         check(!/(shader|compil|program|framebuffer|fbo).*(error|fail|invalid)|(error|fail|invalid).*(shader|compil|program|framebuffer|fbo)/i.test(lines), `${film} video with ${level}: no drawing errors`);
     }
@@ -128,7 +129,7 @@ try {
     await tell("mpv.upscaler", "off");
     await tell("mpv.command", ["loadfile", "http://10.0.2.2:8099/small.mp4", "replace"]);
     await sleep(6000);
-    for (const level of ["best", "light", "off", "light"]) {
+    for (const level of ["large", "small", "off", "small"]) {
         const lines = await since(() => tell("mpv.upscaler", level), level === "off" ? /$^/ : new RegExp(`upscaler ${level}: |too slow`), level === "off" ? 3000 : 60000);
         check(level === "off" || lines.includes(`upscaler ${level}:`) || lines.includes("too slow"), `changed to ${level} while playing`);
     }
@@ -155,24 +156,35 @@ try {
         check(await run("[...document.querySelectorAll('.enhanced-upscaler-menu-layer > :is(.enhanced-close, .enhanced-dismiss-button)')].filter((e) => e.getBoundingClientRect().width > 0).length") === 1, "one close button");
         check(/Video 640 × 360, drawn at 1920 × 1080/.test(first), `the panel says what is going on: ${flat(first)}`);
         shot("panel");
-        await pick("upscaler:light");
         await pick("upscaleTo:2160");
-        const four = await until(/drawn at 3840/);
-        check(/drawn at 3840 × 2160/.test(four) && /This screen shows 1080p/.test(four), `4K is really drawn: ${flat(four)}`);
-        await pick("upscalerSharpness:40");
+        const capped = await until(/so no more than that is drawn/);
+        check(/drawn at 1920 × 1080/.test(capped) && /only shows 1080p, so no more/.test(capped), `4K on a 1080p screen is left alone: ${flat(capped)}`);
         await pick("upscalerExact:true");
-        check(/Light is working: 1 step/.test(await until(/Light is working: 1/)), `another sharpness, and exactly what was chosen: ${flat(await said())}`);
+        const four = await until(/drawn at 3840/);
+        check(/drawn at 3840 × 2160/.test(four) && /won't see a difference/.test(four), `4K is drawn when it has to be: ${flat(four)}`);
+        check(/FSRCNNX is upscaling: 14 steps/.test(await until(/is upscaling: 14/)), `the small one: ${flat(await said())}`);
         shot("panel-4k");
-        await pick("upscaler:best");
-        const best = await until(/Best is working: 1[0-9]/);
-        check(/Best is working: 14 steps/.test(best), `Best in 4K: ${flat(best)}`);
+        await pick("upscaler:large");
+        const large = await until(/FSRCNNX Large is upscaling: 26/);
+        check(/FSRCNNX Large is upscaling: 26 steps/.test(large), `the large one in 4K: ${flat(large)}`);
         await sleep(12000);
-        check(/Best is working/.test(await said()), "with the limits off, a slow device keeps what was chosen");
+        check(/FSRCNNX Large is upscaling/.test(await said()), "with the limits off, a slow device keeps what was chosen");
+        await pick("upscaler:small");
         await pick("upscaleTo:1440");
         check(/drawn at 2560 × 1440/.test(await until(/drawn at 2560/)), `1440p: ${flat(await said())}`);
         await pick("upscaleTo:0");
         check(/drawn at 1920 × 1080/.test(await until(/drawn at 1920/)), `back to the screen's own size: ${flat(await said())}`);
-        for (const [choice, value] of [["upscalerExact", "false"], ["upscalerSharpness", "80"]]) await pick(`${choice}:${value}`);
+        await pick("compare:true");
+        const names = () => run("[...document.querySelectorAll('.enhanced-compare span')].map((e) => e.innerText).join(' / ')");
+        for (let i = 0; i < 30 && await names() !== "Without / FSRCNNX"; i++) await sleep(1000);
+        check(await names() === "Without / FSRCNNX" && !await run("!!document.querySelector('.enhanced-upscaler-menu-layer')"), `the two halves have names: ${await names()}`);
+        await sleep(6000);
+        shot("compare");
+        await show();
+        await run("document.getElementById('enhanced-upscaler').click(), 1");
+        await until(/drawn at/);
+        for (const choice of ["compare:false", "upscalerExact:false"]) await pick(choice);
+        check(await names() === "", "comparing stops");
         await run("document.querySelector('.enhanced-dismiss-button').click(), 1");
         check(!await run("!!document.querySelector('.enhanced-upscaler-menu-layer')"), "the panel closes");
     }

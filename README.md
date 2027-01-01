@@ -3,12 +3,14 @@
 >
 > | Upscaler | What it is | For |
 > |---|---|---|
-> | **Light** | [MAKO Scaler](https://github.com/eugeniosegala/MAKO), one quick pass | TV boxes, and the larger films on phones |
-> | **Best** | [FSRCNNX](https://github.com/igv/FSRCNN-TensorFlow), a small neural network | Phones, for films up to about 720p |
+> | **FSRCNNX** | [FSRCNNX](https://github.com/igv/FSRCNN-TensorFlow) 8-0-4-1, a neural network that doubles the picture | Where it starts |
+> | **FSRCNNX Large** | FSRCNNX 16-0-4-1, more than three times the work for a little more | Fast phones |
 >
 > It also has an **addon updater**: a button on the Addons page that updates every installed addon at once.
 >
-> The button in the player opens its panel: the method, the size to draw at (up to 4K), the sharpness, and the automatic limits. The same is in Settings, Player. It does nothing for films that are already that large or for YouTube videos, which play in YouTube's own player.
+> The button in the player opens its panel: the method, the size to draw at (up to 4K), the automatic limits, and **Compare**, which shows the left half without the upscaler. The same is in Settings, Player. It does nothing for films that are already about as large as what the screen shows: a 1080p film on a 1080p screen has nothing to gain. Many TV boxes show apps in 1080p even on a 4K TV.
+>
+> For **YouTube** titles the same button opens the quality instead. They play in YouTube's own player, which the upscaler can't reach. YouTube decides the quality by the size of its player and the connection, so a choice makes the player that large, and the panel says what YouTube really sends.
 
 <h1><img src="assets/logo/logo.svg" width="48" align="absmiddle" alt=""> Stremio Enhanced Android</h1>
 

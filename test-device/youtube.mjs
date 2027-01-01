@@ -13,6 +13,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 setTimeout(() => { console.log("too long"); process.exit(1); }, 480000);
 adb("install", "-r", apk);
 text("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed");
+try { text("shell", "pm", "disable-user", "--user", "0", "com.google.android.apps.nexuslauncher"); } catch { /* another home screen */ }   // too slow here, and says so over the picture
 text("shell", "monkey", "-p", APP, "-c", "android.intent.category.LAUNCHER", "1");
 await sleep(60000);
 // a new emulator goes back to its home screen once it has settled
@@ -49,6 +50,30 @@ for (const [name, video] of [["bunny", "aqz-KE-bpKQ"], ["ours", process.env.VIDE
         const said = await send("Runtime.evaluate", { contextId: world.executionContextId, returnByValue: true, expression: "JSON.stringify({ text: document.body?.innerText?.slice(0, 500), referrer: document.referrer })" });
         console.log("youtube says:", f.url.slice(0, 50), said.result?.value);
     }
+    // the quality: YouTube doesn't play here, so what it would say is said for it, from inside its own frame
+    const box = () => run("(() => { const f = document.querySelector('iframe'), r = f.getBoundingClientRect(), p = f.parentElement.getBoundingClientRect(); return JSON.stringify({ size: [f.offsetWidth, f.offsetHeight], shown: [r.x, r.y, r.width, r.height].map(Math.round), box: [p.x, p.y, p.width, p.height].map(Math.round), ratio: devicePixelRatio }); })()");
+    const panel = () => run("document.querySelector('.enhanced-upscaler-menu-layer')?.innerText.replace(/\\n+/g, ' | ')");
+    console.log("before:", await box());
+    await run("document.querySelector('[class*=\"player-container\"]')?.dispatchEvent(new MouseEvent('mousemove',{bubbles:true})), 1");
+    await run("document.getElementById('enhanced-upscaler')?.click(), 1");
+    await sleep(1500);
+    console.log("panel:", await panel());
+    await run("document.querySelector('[data-choice=\"youtubeQuality:1080\"]')?.click(), 1");
+    await sleep(1000);
+    console.log("1080p:", await box());
+    for (const f of all((await send("Page.getFrameTree")).frameTree ?? { frame: { url: "" } })) if (/youtube/.test(f.url)) {
+        const world = await send("Page.createIsolatedWorld", { frameId: f.id });
+        await send("Runtime.evaluate", { contextId: world.executionContextId, expression: "parent.postMessage(JSON.stringify({ event: 'infoDelivery', info: { playbackQuality: 'large', availableQualityLevels: ['hd1080', 'hd720', 'large'] } }), '*')" });
+    }
+    await sleep(2000);
+    console.log("heard:", await panel());
+    writeFileSync(`${out}/youtube-${name}-panel.png`, adb("exec-out", "screencap", "-p"));
+    await sleep(22000);
+    console.log("still less after a while:", await box());
+    writeFileSync(`${out}/youtube-${name}-large.png`, adb("exec-out", "screencap", "-p"));
+    await run("document.querySelector('[data-choice=\"youtubeQuality:0\"]')?.click(), 1");
+    await sleep(1000);
+    console.log("auto again:", await box());
     await run("history.back(), 1");
     await sleep(4000);
 }

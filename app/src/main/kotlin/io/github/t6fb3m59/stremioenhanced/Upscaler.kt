@@ -3,49 +3,61 @@ package io.github.t6fb3m59.stremioenhanced
 import kotlin.math.max
 import kotlin.math.min
 
-/** Makes a small film sharper on a large screen, with a shader in mpv. Each level names its file in assets/shaders. */
+/** Makes a small film sharper on a larger screen, with FSRCNNX: a neural network that doubles the picture, in two sizes (assets/shaders). */
 enum class Upscaler(val file: String?) {
     OFF(null),
+    SMALL("fsrcnnx-x2-8.glsl"),
 
-    /** MAKO Scaler: one quick pass, which works on what the hardware decoder hands over. */
-    LIGHT("mako-scaler.glsl"),
+    /** More than three times the work of [SMALL]. */
+    LARGE("fsrcnnx-x2-16.glsl");
 
-    /** FSRCNNX: a small neural network. It needs the film's own brightness plane, so the decoder has to copy its frames. */
-    BEST("fsrcnnx-x2-8.glsl");
-
-    val lighter get() = if (this == BEST) LIGHT else OFF
+    val lighter get() = if (this == LARGE) SMALL else OFF
     val id get() = name.lowercase()
 
     companion object {
         fun of(id: String) = entries.firstOrNull { it.id == id } ?: throw IllegalArgumentException("no such upscaler: $id")
 
-        // about 720p, with room for odd shapes. Larger films are already sharp, and the network would be too slow for them
-        private const val MOST_FOR_BEST = 1_000_000
+        // about 720p, with room for odd shapes
+        private const val MOST_FOR_LARGE = 1_000_000
+
+        // the shaders do nothing below this (their WHEN lines): there is too little to add
+        const val LEAST = 1.3
 
         /**
-         * What a [film] gets on a [screen], when [wanted] is chosen. A film as large as the screen gets none: even an idle shader
+         * What a [film] gets on a [screen], when [wanted] is chosen. A film about as large as the screen gets none: even an idle shader
          * makes mpv draw the slow way, which a TV box notices in 4K. A size mpv doesn't know yet is 0. [exact]: the user said so,
-         * and large films get the network as well.
+         * and large films get the large network as well.
          */
         fun pick(wanted: Upscaler, film: Size, screen: Size, exact: Boolean = false): Upscaler {
             if (wanted == OFF || film.width <= 0 || film.height <= 0 || screen.width <= 0 || screen.height <= 0) return OFF
             // the film is watched lying down, whichever way the phone is held now
             val long = max(screen.width, screen.height).toDouble()
             val short = min(screen.width, screen.height).toDouble()
-            val scale = min(long / film.width, short / film.height)
             return when {
-                scale < 1.05 -> OFF
-                wanted == BEST && scale > 1.3 && (exact || film.width * film.height <= MOST_FOR_BEST) -> BEST
-                else -> LIGHT
+                min(long / film.width, short / film.height) <= LEAST -> OFF
+                wanted == LARGE && !exact && film.width * film.height > MOST_FOR_LARGE -> SMALL
+                else -> wanted
             }
         }
 
-        /** MAKO Scaler's text with another sharpness, in percent. */
-        fun sharpened(text: String, percent: Int): String {
-            val line = Regex("""(?m)^#define SHARPNESS .*$""")
-            check(line.containsMatchIn(text)) { "the shader has no sharpness" }
-            return line.replace(text, "#define SHARPNESS ${percent / 100}.${"%02d".format(java.util.Locale.ROOT, percent % 100)}")
+        /** A shader's [text] that leaves the left half of the film as it was, with a line between the halves. */
+        fun split(text: String): String {
+            val last = Regex("""(?m)^//!DESC aggregation\n//!BIND SUBCONV1\nvec4 hook\(\)\n\{$""")
+            check(last.findAll(text).count() == 1) { "the shader has no last step" }
+            return last.replace(text, """//!DESC aggregation
+                |//!BIND SUBCONV1
+                |//!BIND LUMA
+                |vec4 hook()
+                |{
+                |if (SUBCONV1_pos.x < 0.4992) return vec4(LUMA_tex(LUMA_pos).x, 0.0, 0.0, 1.0);
+                |if (SUBCONV1_pos.x < 0.5008) return vec4(0.9, 0.0, 0.0, 1.0);""".trimMargin())
         }
+
+        /**
+         * How many lines to draw when [wanted] are chosen and the [screen] has so many: with the automatic limits never more than it
+         * shows, since Android makes the picture smaller again.
+         */
+        fun lines(wanted: Int, screen: Int, exact: Boolean) = if (exact || screen <= 0) wanted else min(wanted, screen)
 
         /**
          * How large to draw for a [target] of so many lines ("4K" is 2160), on a view of this size. Android fits it to the screen,

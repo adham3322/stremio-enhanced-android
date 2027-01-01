@@ -184,7 +184,7 @@ html.enhanced-server-away [class*="warning-container"]:has([class*="warning-stat
     p { margin: 0; line-height: 1.45; opacity: 0.75; font-variant-numeric: tabular-nums; }
     .enhanced-row { margin-top: 1rem; &.idle { opacity: 0.4; } }
     .enhanced-row > span { display: block; margin-bottom: 0.4rem; font-weight: 600; }
-    .enhanced-row > div { display: flex; gap: 0.4rem; }
+    .enhanced-row > div { display: flex; flex-wrap: wrap; gap: 0.4rem; }
     button {
         flex: 1; height: 2.9rem; padding: 0 0.4rem; border: 2px solid transparent; border-radius: 0.7rem; background-color: rgba(255, 255, 255, 0.1);
         color: inherit; font: inherit; font-size: 0.95rem; cursor: pointer;
@@ -193,6 +193,11 @@ html.enhanced-server-away [class*="warning-container"]:has([class*="warning-stat
     }
     .enhanced-dismiss-button { position: absolute; top: 0.9rem; right: 1rem; flex: none; width: 2.6rem; height: 2.6rem; padding: 0.65rem; background: none; }
     .enhanced-dismiss-button svg { display: block; width: 100%; height: 100%; }
+}
+/* the two halves while comparing: each name over its own */
+.enhanced-compare {
+    position: absolute; z-index: 4; inset: 1.2rem 0 auto; display: flex; pointer-events: none;
+    span { flex: 1; text-align: center; font-weight: 700; font-size: 1.05rem; color: #fff; text-shadow: 0 0 4px #000, 0 0 10px #000; }
 }
 /* it has a close button of its own (touch.ts adds one to Stremio's menus), and a remote has Back */
 .enhanced-upscaler-menu-layer > .enhanced-close { display: none !important; }

@@ -1,7 +1,7 @@
 import { createSelectOption, createToggleOption } from "@enhanced/components/ui-controls/uiControls";
 import { isChapterMarkersEnabled, setChapterMarkersEnabledState } from "@enhanced/preload/ui/player/chapterMarkers";
 import { prefs, setPref, type UpscalerLevel } from "../host/prefs";
-import { LEVELS, SHARPNESS, TARGETS } from "../upscaler";
+import { LEVELS, TARGETS, YOUTUBE } from "../upscalerText";
 import { boot } from "../native";
 
 export function buildPlayerCategoryContent(category: HTMLElement): void {
@@ -23,22 +23,23 @@ export function buildPlayerCategoryContent(category: HTMLElement): void {
     }).row);
     category.appendChild(createSelectOption({
         id: "android-upscaler", label: "Upscaler", value: prefs.upscaler,
-        description: "Makes small videos sharper. Best needs a fast device and uses more battery. All of this is also behind a button in the player.",
+        description: "Redraws videos that are smaller than the screen. Large needs a fast device. All of this is also behind a button in the player.",
         options: LEVELS, onChange: (v: string) => setPref("upscaler", v as UpscalerLevel),
     }).row);
     category.appendChild(createSelectOption({
         id: "android-upscale-to", label: "Upscale to", value: String(prefs.upscaleTo),
-        description: "Screen is what apps on this device see: on a 4K TV that's often only 1080p. 4K is about four times the work of 1080p.",
+        description: "Screen is what apps on this device see: on a 4K TV that's often only 1080p. More than the screen shows makes no difference.",
         options: TARGETS.map((t) => ({ value: String(t.value), label: t.label })), onChange: (v: string) => setPref("upscaleTo", Number(v)),
-    }).row);
-    category.appendChild(createSelectOption({
-        id: "android-upscaler-sharpness", label: "Sharpness", value: String(prefs.upscalerSharpness), description: "For Light only.",
-        options: SHARPNESS.map((t) => ({ value: String(t.value), label: t.label })), onChange: (v: string) => setPref("upscalerSharpness", Number(v)),
     }).row);
     category.appendChild(createToggleOption({
         id: "android-upscaler-limits", label: "Automatic limits", checked: !prefs.upscalerExact,
-        description: "Takes something lighter for large videos, and when the device can't keep up. Turn it off to get exactly what you chose.",
+        description: "Takes something lighter for large videos and when the device can't keep up, and draws no more than the screen shows. Turn it off to get exactly what you chose.",
         onChange: (v: boolean) => setPref("upscalerExact", !v),
+    }).row);
+    category.appendChild(createSelectOption({
+        id: "android-youtube-quality", label: "YouTube quality", value: String(prefs.youtubeQuality),
+        description: "What to ask YouTube for when a title plays in its player. YouTube has the last word, and a slow connection gets less.",
+        options: YOUTUBE.map((t) => ({ value: String(t.value), label: t.label })), onChange: (v: string) => setPref("youtubeQuality", Number(v)),
     }).row);
     category.appendChild(createSelectOption({
         id: "android-decoder", label: "Video decoder", value: prefs.decoder,

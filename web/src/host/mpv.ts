@@ -3,7 +3,7 @@ import { ENHANCED_API, IPC_CHANNELS } from "@enhanced/constants/index";
 import { isAllowedMpvReadProperty, validateMpvCommand, validateMpvSetProperty } from "@enhanced/utils/mpvSecurity";
 import { boot, on, tell } from "../native";
 import { ipcMain, sendToPage } from "../shims/electron";
-import { onPrefs, prefs, setPref } from "./prefs";
+import { onPrefs, prefs, setPref, session } from "./prefs";
 import { Resume } from "./resume";
 import { Loads, parseValue } from "./values";
 import { log } from "../log";
@@ -201,7 +201,8 @@ function tryAgain() {
 const num = (name: string) => { const v = Number(cache.get(name)); return Number.isFinite(v) ? v : null; };
 
 // the app's upscaler, as plugins know it from the desktop
-const presets = () => [["off", "Off", "The video as it is."], ["light", "Light", "MAKO Scaler: quick, for any device."], ["best", "Best", "FSRCNNX: a small neural network."]]
+const presets = () => [["off", "Off", "The video as it is."], ["small", "FSRCNNX", "A neural network that doubles small videos."],
+    ["large", "FSRCNNX Large", "More than three times the work, for fast devices."]]
     .map(([id, name, description]) => ({ id, name, category: "Default", tier: id, description, installed: true, fileCount: id === "off" ? 0 : 1 }));
 
 export function setupMpv() {
@@ -226,7 +227,7 @@ export function setupMpv() {
         sendToPage(IPC_CHANNELS.PIP_STATE_CHANGED, pipOn);
     });
     onPrefs(aspect);
-    const upscaler = () => tell("mpv.upscaler", prefs.upscaler, prefs.upscaleTo, prefs.upscalerSharpness, prefs.upscalerExact);
+    const upscaler = () => tell("mpv.upscaler", prefs.upscaler, prefs.upscaleTo, prefs.upscalerExact, session.compare);
     onPrefs(upscaler);
     upscaler();
     window.addEventListener("online", () => { if (retry) { clearTimeout(retry); retry = setTimeout(tryAgain, 500); } });
@@ -252,7 +253,7 @@ export function setupMpv() {
         width: (cache.get("video-params") as any)?.w ?? null, height: (cache.get("video-params") as any)?.h ?? null,
     }));
     ipcMain.handle(MPV.SET_SHADER_PRESET, (_e, id) => {
-        const success = id === "off" || id === "light" || id === "best";
+        const success = id === "off" || id === "small" || id === "large";
         if (success) setPref("upscaler", id);
         return { success, preset: prefs.upscaler, shaderPresets: presets(), error: success ? null : `There is no upscaler called ${id} on Android` };
     });

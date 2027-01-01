@@ -21,9 +21,9 @@ for (const url of ["https://download.blender.org/demo/movies/BBB/bbb_sunflower_2
     try { ff("-ss", url.includes("10s") ? "2" : AT, "-t", "4", "-i", url, "-an", "-c:v", "libx264", "-crf", "8", "-preset", "ultrafast", "-pix_fmt", "yuv420p", `${out}/master.mp4`); master = url; break; } catch (e) { console.log("no:", url, String(e.stderr ?? e.message).slice(0, 200)); }
 }
 console.log("film:", master);
-ff("-ss", "2", "-i", `${out}/master.mp4`, "-frames:v", "1", `${out}/original.png`);
+ff("-ss", "2", "-i", `${out}/master.mp4`, "-frames:v", "1", "-vf", "scale=in_color_matrix=bt709", `${out}/original.png`);
 const FILMS = { 480: [854, "1200k"], 720: [1280, "2500k"], 1080: [1920, "6000k"] };
-for (const [lines, [width, rate]] of Object.entries(FILMS)) ff("-i", `${out}/master.mp4`, "-vf", `scale=${width}:${lines}:flags=lanczos`, "-c:v", "libx264", "-profile:v", "high", "-b:v", rate, "-g", "30", "-pix_fmt", "yuv420p", "-movflags", "+faststart", `${out}/film-${lines}.mp4`);
+for (const [lines, [width, rate]] of Object.entries(FILMS)) ff("-i", `${out}/master.mp4`, "-vf", `scale=${width}:${lines}:flags=lanczos`, "-c:v", "libx264", "-profile:v", "high", "-b:v", rate, "-g", "30", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", `${out}/film-${lines}.mp4`);
 createServer((q, r) => {
     const file = `${out}/${q.url.slice(1)}`, size = statSync(file).size, m = /bytes=(\d+)-(\d*)/.exec(q.headers.range ?? "");
     const from = m ? +m[1] : 0, to = m?.[2] ? +m[2] : size - 1;
@@ -37,6 +37,7 @@ let said = "";
 log.stdout.on("data", (d) => { said += d; });
 text("shell", "settings", "put", "global", "hide_error_dialogs", "1");
 text("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed");
+try { text("shell", "pm", "disable-user", "--user", "0", "com.google.android.apps.nexuslauncher"); } catch { /* another home screen */ }   // too slow here, and says so over the picture
 if (process.env.TV) { text("shell", "wm", "size", "1920x1080"); text("shell", "wm", "density", "320"); }
 console.log(text("shell", "wm", "size"), text("shell", "dumpsys", "display").split("\n").filter((l) => /mBaseDisplayInfo|mOverrideDisplayInfo/.test(l)).map((l) => l.slice(0, 260)).join("\n"));
 text("shell", "monkey", "-p", APP, "-c", "android.intent.category.LAUNCHER", "1");
@@ -56,9 +57,9 @@ await run("document.documentElement.style.cssText='background:transparent!import
 await tell("player.route", { inPlayer: true, landscape: true, pip: false, background: false });
 await tell("player.fullscreen", true);
 await sleep(3000);
-for (const lines of Object.keys(FILMS)) for (const [level, target] of [["off", 0], ["light", 0], ["best", 0], ["light", 2160], ["best", 2160]]) {
-    const name = `${lines}-${level}-${target}`, at = said.length;
-    await tell("mpv.upscaler", level, target, 80, true);
+for (const lines of Object.keys(FILMS)) for (const [level, target, half] of [["off", 0, 0], ["small", 0, 0], ["large", 0, 0], ["small", 2160, 0], ["small", 0, 1]]) {
+    const name = `${lines}-${level}-${target}${half ? "-half" : ""}`, at = said.length;
+    await tell("mpv.upscaler", level, target, true, !!half);
     await tell("mpv.command", ["loadfile", `http://10.0.2.2:8099/film-${lines}.mp4`, "replace"]);
     for (let i = 0; i < 40 && !/playing /.test(said.slice(at)); i++) await sleep(500);
     await tell("mpv.set", "pause", "yes");

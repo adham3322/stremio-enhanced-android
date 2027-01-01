@@ -2,6 +2,20 @@
 
 All notable changes to this project are listed here. Versions follow [SemVer](https://semver.org); the release notes on GitHub carry the details.
 
+## 0.3.7-upscaler.4 (2027-01-01)
+
+Added:
+
+- FSRCNNX Large, next to the small one.
+- Compare: the left half of the film without the upscaler, the right half with it.
+- A quality choice for YouTube titles, which also says what YouTube really sends.
+
+Changed:
+
+- The upscaler is FSRCNNX only. MAKO Scaler is gone, and with it the sharpness: it was hard to tell from no upscaler at all.
+- With the automatic limits, nothing is drawn larger than the screen shows. It was made smaller again, and made no difference.
+- The panel says plainly when nothing is upscaled, and why.
+
 ## 0.3.7-upscaler.3 (2027-01-01)
 
 Added:

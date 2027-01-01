@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -174,24 +175,24 @@ class AppTest {
     @Test fun upscalerFitsTheFilmAndTheScreen() {
         val tv = Size(1920, 1080); val phone = Size(1440, 3120)   // held upright
         fun pick(w: Upscaler, width: Int, height: Int, on: Size) = Upscaler.pick(w, Size(width, height), on)
-        assertEquals(Upscaler.BEST, pick(Upscaler.BEST, 720, 480, tv))
-        assertEquals(Upscaler.BEST, pick(Upscaler.BEST, 1280, 720, tv))
-        assertEquals(Upscaler.LIGHT, pick(Upscaler.LIGHT, 1280, 720, tv))
-        assertEquals("as large as the screen", Upscaler.OFF, pick(Upscaler.BEST, 1920, 1080, tv))
-        assertEquals("a wide film of that size", Upscaler.OFF, pick(Upscaler.BEST, 1920, 800, tv))
-        assertEquals("larger", Upscaler.OFF, pick(Upscaler.LIGHT, 3840, 2160, tv))
-        assertEquals("too large for the network", Upscaler.LIGHT, pick(Upscaler.BEST, 1920, 1080, phone))
-        assertEquals("the phone is turned for the film", Upscaler.BEST, pick(Upscaler.BEST, 854, 480, phone))
-        assertEquals("hardly smaller", Upscaler.OFF, pick(Upscaler.BEST, 1900, 1069, tv))
-        for (unknown in listOf(Size(0, 0), Size(0, 480))) assertEquals(Upscaler.OFF, Upscaler.pick(Upscaler.BEST, unknown, tv))
-        assertEquals(Upscaler.OFF, pick(Upscaler.BEST, 720, 480, Size(0, 0)))
+        assertEquals(Upscaler.LARGE, pick(Upscaler.LARGE, 720, 480, tv))
+        assertEquals(Upscaler.LARGE, pick(Upscaler.LARGE, 1280, 720, tv))
+        assertEquals(Upscaler.SMALL, pick(Upscaler.SMALL, 1280, 720, tv))
+        assertEquals("as large as the screen", Upscaler.OFF, pick(Upscaler.LARGE, 1920, 1080, tv))
+        assertEquals("a wide film of that size", Upscaler.OFF, pick(Upscaler.LARGE, 1920, 800, tv))
+        assertEquals("larger", Upscaler.OFF, pick(Upscaler.SMALL, 3840, 2160, tv))
+        assertEquals("too large for the large one", Upscaler.SMALL, pick(Upscaler.LARGE, 1920, 1080, phone))
+        assertEquals("the phone is turned for the film", Upscaler.LARGE, pick(Upscaler.LARGE, 854, 480, phone))
+        assertEquals("the shader would do nothing", Upscaler.OFF, pick(Upscaler.LARGE, 1600, 900, tv))
+        for (unknown in listOf(Size(0, 0), Size(0, 480))) assertEquals(Upscaler.OFF, Upscaler.pick(Upscaler.LARGE, unknown, tv))
+        assertEquals(Upscaler.OFF, pick(Upscaler.LARGE, 720, 480, Size(0, 0)))
         assertEquals(Upscaler.OFF, pick(Upscaler.OFF, 720, 480, tv))
     }
 
     @Test fun upscalersAreKnownByName() {
         for (u in Upscaler.entries) assertEquals(u, Upscaler.of(u.id))
-        for (bad in listOf("", "BEST", "../x", "/etc/x")) assertThrows(bad, IllegalArgumentException::class.java) { Upscaler.of(bad) }
-        assertEquals(listOf(Upscaler.OFF, Upscaler.OFF, Upscaler.LIGHT), Upscaler.entries.map { it.lighter })
+        for (bad in listOf("", "LARGE", "best", "../x", "/etc/x")) assertThrows(bad, IllegalArgumentException::class.java) { Upscaler.of(bad) }
+        assertEquals(listOf(Upscaler.OFF, Upscaler.OFF, Upscaler.SMALL), Upscaler.entries.map { it.lighter })
         for (file in Upscaler.entries.mapNotNull { it.file }) assertEquals(file, true, File("src/main/assets/shaders/$file").isFile)
     }
 
@@ -219,17 +220,25 @@ class AppTest {
 
     @Test fun upscalerDoesExactlyWhatIsChosen() {
         val fourK = Size(3840, 2160); val full = Size(1920, 1080)
-        assertEquals(Upscaler.LIGHT, Upscaler.pick(Upscaler.BEST, full, fourK))
-        assertEquals(Upscaler.BEST, Upscaler.pick(Upscaler.BEST, full, fourK, exact = true))
-        assertEquals("nothing to make larger", Upscaler.OFF, Upscaler.pick(Upscaler.BEST, fourK, fourK, exact = true))
+        assertEquals(Upscaler.SMALL, Upscaler.pick(Upscaler.LARGE, full, fourK))
+        assertEquals(Upscaler.LARGE, Upscaler.pick(Upscaler.LARGE, full, fourK, exact = true))
+        assertEquals("nothing to make larger", Upscaler.OFF, Upscaler.pick(Upscaler.LARGE, fourK, fourK, exact = true))
+        assertEquals("no more than the screen shows", 1080, Upscaler.lines(2160, 1080, exact = false))
+        assertEquals(2160, Upscaler.lines(2160, 1080, exact = true))
+        assertEquals("a screen nobody knows", 2160, Upscaler.lines(2160, 0, exact = false))
+        for (same in listOf(0, 1080, 2160)) assertEquals(same, Upscaler.lines(same, 2160, exact = false))
     }
 
-    @Test fun sharpnessGoesIntoTheShader() {
-        val text = File("src/main/assets/shaders/mako-scaler.glsl").readText()
-        for ((percent, value) in listOf(0 to "0.00", 5 to "0.05", 40 to "0.40", 100 to "1.00")) {
-            val out = Upscaler.sharpened(text, percent)
-            assertEquals(1, Regex("(?m)^#define SHARPNESS ${Regex.escape(value)}$").findAll(out).count())
-            assertEquals(text.lines().size, out.lines().size)
+    @Test fun halfTheFilmCanStayAsItWas() {
+        for (file in Upscaler.entries.mapNotNull { it.file }) {
+            val text = File("src/main/assets/shaders/$file").readText()
+            val out = Upscaler.split(text)
+            assertEquals(file, text.lines().size + 3, out.lines().size)
+            assertEquals(file, 1, Regex("(?m)^//!BIND SUBCONV1\\n//!BIND LUMA$").findAll(out).count())
+            assertTrue(file, out.contains("return vec4(res[index.x * 2 + index.y], 0, 0, 1);"))
+            // the limit the app goes by is the shader's own
+            assertTrue(file, text.lines().filter { it.startsWith("//!WHEN") }.all { it == "//!WHEN OUTPUT.w LUMA.w / 1.300 > OUTPUT.h LUMA.h / 1.300 > *" })
         }
+        assertThrows(IllegalStateException::class.java) { Upscaler.split("//!HOOK LUMA") }
     }
 }

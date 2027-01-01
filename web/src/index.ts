@@ -14,6 +14,7 @@ import { setupTaps } from "./taps";
 import { setupTouch } from "./touch";
 import { setupUpscaler } from "./upscaler";
 import { setupAddonUpdater } from "./addonsPage";
+import { setupYoutube } from "./youtube";
 import { setupTv, setupTvKeys } from "./tv";
 import { contextBridge, webFrame } from "./shims/electron";
 import { STORAGE_KEYS } from "@enhanced/constants/index";
@@ -90,6 +91,7 @@ function start() {
         setupPluginPlayerApi();
         setChapterMarkersEnabledState(prefs.chapterMarkers);
         setupChapterMarkers();
+        setupYoutube();
         setupUpscaler();
         setupAddonUpdater();
         void mpvPlayerAPI.getPlayerPrefs().then((p: { shaderPreset: string; shaderPresets: any[] }) => setShaderControlsState(p.shaderPreset, p.shaderPresets));
