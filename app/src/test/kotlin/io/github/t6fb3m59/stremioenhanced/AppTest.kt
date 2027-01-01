@@ -158,7 +158,12 @@ class AppTest {
         val list = listOf(release("v6.3.2"), release("v6.1.3"), release("v5.2.0"), release("v6.4.0-beta.1"), release("v6.3.1", digest = ""),
             release("v6.3.0", from = "https://evil.example")).joinToString(",", "[", "]")
         assertEquals(listOf("6.3.2", "6.1.3"), PageVersions.parse(list).map { it.version })
-        assertEquals(hash, PageVersions.parse(list)[0].sha256)
+        assertEquals(hash, PageVersions.parse(list)[0].file.sha256)
+    }
+
+    @Test fun updatesHaveAVersion() {
+        for (good in listOf("0.3.7-upscaler.5", "1.2.3", "0.3.7-beta.12")) assertTrue(good, AppUpdate.VERSION.matches(good))
+        for (bad in listOf("", "latest", "1.2", "1.2.3/../x", "1.2.3-upscaler", "v1.2.3", "1.2.3?x")) assertFalse(bad, AppUpdate.VERSION.matches(bad))
     }
 
     @Test fun pageFilesStayInTheirFolder() {

@@ -16,7 +16,7 @@ on:
       script:
         description: Which emulator test
         type: choice
-        options: [play, youtube, pixels, pixels-tv, pixels-4k]
+        options: [play, update, youtube, pixels, pixels-tv, pixels-4k]
         default: play
 permissions:
   contents: read
@@ -25,7 +25,7 @@ concurrency:
   group: upscaler-${{ github.ref }}-${{ inputs.script || 'play' }}-${{ inputs.from_run }}
   cancel-in-progress: true
 env:
-  VERSION: 0.3.7-upscaler.4
+  VERSION: 0.3.7-upscaler.5
 
 jobs:
   build:
@@ -116,6 +116,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
         with: { name: apks, path: dist }
       - name: Release
@@ -126,4 +127,8 @@ jobs:
           cp dist/*-armeabi-v7a.apk stremio-upscaler-tv-box.apk
           cp dist/*-arm64-v8a.apk stremio-upscaler-phone.apk
           sha256sum stremio-upscaler-*.apk > SHA256SUMS
-          gh release create "v$VERSION" --target "$GITHUB_SHA" --prerelease --title "Stremio Upscaler $VERSION" --notes "Unofficial. **stremio-upscaler-phone.apk** is for phones and tablets, **stremio-upscaler-tv-box.apk** for TV boxes. See the README for what it does." stremio-upscaler-phone.apk stremio-upscaler-tv-box.apk SHA256SUMS
+          # this version's part of the changelog: the app shows its list
+          awk -v v="## $VERSION " 'index($0, "## ") == 1 { on = index($0, v) == 1; next } on' CHANGELOG.md > notes.md
+          grep -q '^- ' notes.md || { echo "::error::$VERSION isn't in the changelog"; exit 1; }
+          printf '\nUnofficial. **stremio-upscaler-phone.apk** is for phones and tablets, **stremio-upscaler-tv-box.apk** for TV boxes. The app updates itself from here: Settings, Updates.\n' >> notes.md
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --latest --title "Stremio Upscaler $VERSION" --notes-file notes.md stremio-upscaler-phone.apk stremio-upscaler-tv-box.apk SHA256SUMS

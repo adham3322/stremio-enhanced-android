@@ -17,7 +17,6 @@ import { setupAddonUpdater } from "./addonsPage";
 import { setupYoutube } from "./youtube";
 import { setupTv, setupTvKeys } from "./tv";
 import { contextBridge, webFrame } from "./shims/electron";
-import { STORAGE_KEYS } from "@enhanced/constants/index";
 import { alertAPI } from "@enhanced/preload/api/alert";
 import { settingsAPI } from "@enhanced/preload/api/settings";
 import { applyThemeAPI } from "@enhanced/preload/api/applyTheme";
@@ -38,7 +37,7 @@ import { installStremioToastBridge } from "@enhanced/preload/ui/stremioToastBrid
 import { boot, connected } from "./native";
 import { prefs } from "./host/prefs";
 import { checkPageVersion } from "./settings/pageVersion";
-import { checkClientUpdate } from "./settings/updates";
+import { checkClientUpdate, checksAtStart } from "./settings/updates";
 
 function start() {
     setupApp();
@@ -100,7 +99,7 @@ function start() {
         void checkPageVersion();
         window.addEventListener("hashchange", () => { checkSettings(); ensureBridgeVideo(); });
         window.addEventListener("popstate", () => ensureBridgeVideo());
-        if (localStorage.getItem(STORAGE_KEYS.CHECK_UPDATES_ON_STARTUP) === "true") void checkClientUpdate();
+        if (checksAtStart()) void checkClientUpdate();
     });
 }
 

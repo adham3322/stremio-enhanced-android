@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
     private lateinit var files: AppFiles
     private lateinit var server: ServerControl
     private lateinit var versions: PageVersions
+    private lateinit var update: AppUpdate
     private lateinit var session: MediaSession
     private lateinit var audio: AudioManager
     private var ready = false   // everything above is there
@@ -178,6 +179,7 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
         http = NativeHttp(web.settings.userAgentString)
         server = ServerControl(this) { bridge.event("server", it) }
         bridge = WebBridge(web, files, versions, server.address, ::onPage)
+        update = AppUpdate(this) { problem -> bridge.event("appUpdate", JSONObject().put("ended", problem)) }
         session = createSession()
         ContextCompat.registerReceiver(this, unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
             ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -253,6 +255,10 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
                 true
             }
             "page.use" -> { versions.use(a.getString(0).ifEmpty { null }); bridge.refresh(); web.loadUrl(HOME) }
+            "app.update" -> return inBackground(reply) {
+                update.install(a.getString(0)) { runOnUiThread { bridge.event("appUpdate", JSONObject().put("progress", it)) } }
+                true
+            }
             "app.notice" -> return reply.send(assets.open("legal/NOTICE").bufferedReader().readText(), null)
             "ui.open" -> openOutside(a.getString(0))
             "ui.quit" -> moveTaskToBack(true)
@@ -499,6 +505,7 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
         super.onDestroy()
         if (!ready) return
         unregisterReceiver(unplugged)
+        update.close()
         getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(online)
         PlaybackService.stop(this)
         audio.abandonAudioFocusRequest(focus)

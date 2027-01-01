@@ -6,6 +6,8 @@
 > | **FSRCNNX** | [FSRCNNX](https://github.com/igv/FSRCNN-TensorFlow) 8-0-4-1, a neural network that doubles the picture | Where it starts |
 > | **FSRCNNX Large** | FSRCNNX 16-0-4-1, more than three times the work for a little more | Fast phones |
 >
+> **Install it** from the [latest release](https://github.com/adham3322/stremio-enhanced-android/releases/latest): `stremio-upscaler-phone.apk` or `stremio-upscaler-tv-box.apk`. After that it updates itself (Settings, Updates).
+>
 > It also has an **addon updater**: a button on the Addons page that updates every installed addon at once.
 >
 > The button in the player opens its panel: the method, the size to draw at (up to 4K), the automatic limits, and **Compare**, which shows the middle of the film twice, without the upscaler and with it. The same is in Settings, Player. It does nothing for films that are already about as large as what the screen shows: a 1080p film on a 1080p screen has nothing to gain. Many TV boxes show apps in 1080p even on a 4K TV.

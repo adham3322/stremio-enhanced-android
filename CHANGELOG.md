@@ -2,6 +2,13 @@
 
 All notable changes to this project are listed here. Versions follow [SemVer](https://semver.org); the release notes on GitHub carry the details.
 
+## 0.3.7-upscaler.5 (2027-01-01)
+
+Added:
+
+- The app updates itself: it downloads a new version from this project's releases, checks it, and hands it to Android, which asks you first.
+- It looks for one when it starts, and shows what changed. Both are in Settings, Updates.
+
 ## 0.3.7-upscaler.4 (2027-01-01)
 
 Added:
