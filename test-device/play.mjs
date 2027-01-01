@@ -67,6 +67,10 @@ const shot = (name) => { note(`picture: ${name}`); writeFileSync(`${out}/${name}
 
 let failed = null;
 function finish() {
+    try {
+        const why = text("logcat", "-d", "-b", "events").split("\n").filter((l) => /wm_relaunch|configuration_changed|am_proc_died|am_crash|am_anr/.test(l) && /stremioupscaler|configuration_changed|relaunch/.test(l));
+        console.log("---- why the screen started again, if it did\n" + why.slice(-12).join("\n"));
+    } catch { /* then without */ }
     writeFileSync(`${out}/log.txt`, said);
     console.log("---- the app's log\n" + said.slice(-12000));
     if (failed) console.log(failed);
@@ -77,8 +81,11 @@ function finish() {
 setTimeout(() => { failed = new Error("the whole test took too long"); try { shot("stuck"); } catch { /* then without */ } finish(); }, 840000);
 note("the app is starting");
 try {
+    await page();
+    // a new emulator is still changing settings of its own, and one of them starts the app's screen again: what it was goes into the log
+    await sleep(40000);
     const run = await page();
-    await sleep(8000);
+    await sleep(3000);
     shot("home");
     const tell = (method, ...args) => run(`__enhancedTests.postMessage(${JSON.stringify(JSON.stringify({ id: 900000, m: method, a: args }))}), 1`);
     // what the app says until it has said [what], or the time is up: the emulator draws without a graphics chip, and can be very slow
