@@ -4,6 +4,10 @@ All notable changes to this project are listed here. Versions follow [SemVer](ht
 
 ## 0.3.7-upscaler.2 (2027-01-01)
 
+Added:
+
+- An updater for your addons: a button on the Addons page and in Settings, Updates. It shows what would change first, and can undo it. If you turn it on, it also runs by itself once a day.
+
 Changed:
 
 - Signed with a lasting key, so later versions install over this one. The first version has to be removed once.

@@ -1,6 +1,8 @@
 import { createButton, createOptionRow, createToggleOption } from "@enhanced/components/ui-controls/uiControls";
 import { STORAGE_KEYS } from "@enhanced/constants/index";
 import Helpers from "@enhanced/utils/Helpers";
+import { runUpdater } from "../addonsPage";
+import { prefs, setPref } from "../host/prefs";
 import { boot, call, tell } from "../native";
 import { showMessage } from "../host/dialog";
 import { isNewer } from "../host/values";
@@ -48,6 +50,15 @@ export function buildUpdatesCategoryContent(category: HTMLElement): void {
     category.appendChild(createToggleOption({
         id: "checkforupdatesonstartup", label: "Check when the app starts", checked: localStorage.getItem(STORAGE_KEYS.CHECK_UPDATES_ON_STARTUP) === "true",
         onChange: (v: boolean) => localStorage.setItem(STORAGE_KEYS.CHECK_UPDATES_ON_STARTUP, String(v)),
+    }).row);
+    category.appendChild(createOptionRow({
+        label: "Your addons", description: "Looks for new versions of every addon you have installed. Also a button on the Addons page.",
+        content: createButton({ label: "Update addons", onClick: () => void runUpdater() }),
+    }));
+    category.appendChild(createToggleOption({
+        id: "android-addon-updates", label: "Update addons by itself", checked: prefs.addonUpdates,
+        description: "Once a day when the app starts. An addon that wants to see what you watch still has to ask you first.",
+        onChange: (v: boolean) => { setPref("addonUpdates", v); if (v) setPref("addonsCheckedAt", 0); },
     }).row);
     category.appendChild(createVersionOption());
     category.appendChild(createOptionRow({

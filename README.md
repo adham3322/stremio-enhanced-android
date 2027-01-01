@@ -6,7 +6,9 @@
 > | **Light** | [MAKO Scaler](https://github.com/eugeniosegala/MAKO), one quick pass | TV boxes, and the larger films on phones |
 > | **Best** | [FSRCNNX](https://github.com/igv/FSRCNN-TensorFlow), a small neural network | Phones, for films up to about 720p |
 >
-> Change it with the button in the player or in Settings, Player. It does nothing for films as large as the screen or for YouTube videos, which play in YouTube's own player.
+> It also has an **addon updater**: a button on the Addons page that updates every installed addon at once.
+>
+> Change the upscaler with the button in the player or in Settings, Player. It does nothing for films as large as the screen or for YouTube videos, which play in YouTube's own player.
 
 <h1><img src="assets/logo/logo.svg" width="48" align="absmiddle" alt=""> Stremio Enhanced Android</h1>
 

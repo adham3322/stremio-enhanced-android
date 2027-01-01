@@ -163,3 +163,14 @@ html.enhanced-server-away [class*="warning-container"]:has([class*="warning-stat
 /* Stremio focuses "Watch now" on the next episode's card, which leaves dark text on a dark card */
 [class*="next-video-popup"] [class*="play-button-"]:focus { background-color: var(--accent-background-color) !important; }
 [class*="next-video-popup"] [class*="name-"] [class*="label-"] { color: inherit !important; }
+
+/* the addon updater's button on Stremio's Addons page (addonsPage.ts) */
+#enhanced-update-addons {
+    flex: none; display: flex; align-items: center; justify-content: center; gap: 0.5rem; height: 3rem; margin-left: 1rem; padding: 0 1.5rem;
+    border-radius: 3rem; background-color: var(--surface-background-color); color: var(--foreground-color-primary); font-weight: 700; cursor: pointer;
+}
+#enhanced-update-addons svg { flex: none; width: 1.4rem; height: 1.4rem; }
+#enhanced-update-addons:focus { outline: var(--focus-outline-size, 2px) solid var(--foreground-color-primary); }
+@media (max-width: 640px) {
+    #enhanced-update-addons { width: 3rem; padding: 0; margin-left: 0.5rem; span { display: none; } }
+}

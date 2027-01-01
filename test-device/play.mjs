@@ -18,11 +18,11 @@ const note = (what) => console.log(`[${Math.round((Date.now() - began) / 1000)} 
 const within = (promise, ms, what) => Promise.race([promise, sleep(ms).then(() => { throw new Error(`took too long: ${what}`); })]);
 const check = (ok, what) => { console.log(`${ok ? "ok  " : "FAIL"} ${what}`); if (!ok) problems.push(what); };
 
-// fine lines and text, small: what an upscaler is for. And one as large as the screen, which should be left alone
-const make = (name, size, seconds) => execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `testsrc2=s=${size}:r=24:d=${seconds}`, "-f", "lavfi", "-i", `sine=d=${seconds}`,
-    "-c:v", "libx264", "-profile:v", "high", "-pix_fmt", "yuv420p", "-crf", "23", "-g", "24", "-c:a", "aac", "-movflags", "+faststart", `${out}/${name}`]);
-make("small.mp4", "640x360", 60);
-make("large.mp4", "2560x1440", 20);
+// fine lines, small: what an upscaler is for. And one as large as the screen, which should be left alone
+const make = (name, source, seconds) => execFileSync("ffmpeg", ["-v", "error", "-y", "-t", String(seconds), "-f", "lavfi", "-i", source, "-f", "lavfi", "-i", `sine=d=${seconds}`,
+    "-c:v", "libx264", "-profile:v", "high", "-pix_fmt", "yuv420p", "-crf", "20", "-g", "24", "-shortest", "-c:a", "aac", "-movflags", "+faststart", `${out}/${name}`]);
+make("small.mp4", "mandelbrot=s=640x360:r=24:start_scale=0.012:end_scale=0.006:end_pts=2000:inner=black", 60);
+make("large.mp4", "testsrc2=s=2560x1440:r=24", 20);
 createServer((q, r) => {
     const file = `${out}/${q.url.slice(1)}`, size = statSync(file).size, m = /bytes=(\d+)-(\d*)/.exec(q.headers.range ?? "");
     const from = m ? +m[1] : 0, to = m?.[2] ? +m[2] : size - 1;
@@ -36,6 +36,7 @@ const log = spawn("adb", ["logcat", "-v", "time", "-s", "StremioEnhanced", "Andr
 let said = "";
 log.stdout.on("data", (d) => { said += d; });
 text("shell", "settings", "put", "global", "hide_error_dialogs", "1");   // the emulator's own launcher is too slow at times
+text("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed");
 text("shell", "settings", "put", "system", "accelerometer_rotation", "0");
 text("shell", "settings", "put", "system", "user_rotation", "1");
 text("shell", "monkey", "-p", APP, "-c", "android.intent.category.LAUNCHER", "1");
@@ -146,6 +147,46 @@ try {
         shot("player-pressed");
         check(before !== after, `pressing it changes the upscaler: ${before} -> ${after}`);
     }
+
+    // the addon updater, on two addons of our own that were installed as older versions
+    await run("history.back(), 1");
+    await sleep(3000);
+    const BASE = "https://adham3322.github.io/stremio-aflam/";
+    const versions = () => run(`core.getState('ctx').then((c) => JSON.stringify(Object.fromEntries(c.profile.addons.filter((a) => a.transportUrl.startsWith('${BASE}')).map((a) => [a.manifest.name, a.manifest.version]))))`);
+    await run(`Promise.all(['manifest.json', 'updater/manifest.json'].map(async (f) => {
+        const manifest = { ...await (await fetch('${BASE}' + f)).json(), version: '0.9.0' };
+        await core.dispatch({ action: 'Ctx', args: { action: 'InstallAddon', args: { manifest, transportUrl: '${BASE}' + f, flags: { official: false, protected: false } } } });
+    })).then(() => 1)`);
+    await sleep(2500);
+    const old = await versions();
+    check((old.match(/0\.9\.0/g) ?? []).length === 2, `two older addons are installed: ${old}`);
+    await run("location.hash='#/addons', 1");
+    for (let i = 0; i < 20 && !await run("!!document.getElementById('enhanced-update-addons')"); i++) await sleep(1000);
+    check(await run("!!document.getElementById('enhanced-update-addons')"), "the button is on the Addons page");
+    await sleep(3000);
+    shot("addons");
+    const dialog = () => run("document.querySelector('.enhanced-modal-dialog')?.innerText ?? ''");
+    const wait = async (what) => { for (let i = 0; i < 90; i++) { const t = await dialog(); if (what.test(t)) return t; await sleep(1000); } return dialog(); };
+    const press = (label) => run(`[...document.querySelectorAll('.enhanced-modal-dialog *')].filter((e) => e.children.length === 0 && e.textContent.trim() === ${JSON.stringify(label)}).pop()?.click(), 1`);
+    await run("document.getElementById('enhanced-update-addons').click(), 1");
+    const found = await wait(/to update|Nothing to update|went wrong|couldn't/);
+    check(/2 addons to update/.test(found) && /0\.9\.0 to 1\.1\.0/.test(found), `it finds both: ${found.replace(/\n+/g, " | ")}`);
+    await sleep(6000);
+    shot("addons-found");
+    await press("Update 2 addons");
+    const done = await wait(/^Updated|Nothing was changed|went wrong/);
+    await sleep(1000);
+    shot("addons-done");
+    const now = await versions();
+    check(/^Updated 2 addons/.test(done) && !now.includes("0.9.0"), `both are updated: ${now}`);
+    await press("Undo");
+    await sleep(3000);
+    check(await versions() === old, "undo puts them back");
+    await run("location.hash='#/settings/enhanced/updates', 1");
+    await sleep(4000);
+    await run("document.getElementById('android-addon-updates')?.scrollIntoView({block:'center'}), 1");
+    await sleep(1500);
+    shot("settings-updates");
     check(!said.includes("FATAL EXCEPTION"), "no crash");
 } catch (e) { failed = e; }
 finish();

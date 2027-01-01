@@ -13,6 +13,7 @@ import { setupSearch } from "./search";
 import { setupTaps } from "./taps";
 import { setupTouch } from "./touch";
 import { setupUpscaler } from "./upscaler";
+import { setupAddonUpdater } from "./addonsPage";
 import { setupTv, setupTvKeys } from "./tv";
 import { contextBridge, webFrame } from "./shims/electron";
 import { STORAGE_KEYS } from "@enhanced/constants/index";
@@ -90,6 +91,7 @@ function start() {
         setChapterMarkersEnabledState(prefs.chapterMarkers);
         setupChapterMarkers();
         setupUpscaler();
+        setupAddonUpdater();
         void mpvPlayerAPI.getPlayerPrefs().then((p: { shaderPreset: string; shaderPresets: any[] }) => setShaderControlsState(p.shaderPreset, p.shaderPresets));
         loadEnabledPlugins();
         checkSettings();

@@ -6,10 +6,11 @@ const FILE = ROOT + "player-settings.json";
 export type UpscalerLevel = "off" | "light" | "best";
 export interface PlayerPrefs {
     chapterMarkers: boolean; aspectRatio: string; decoder: "auto" | "software"; landscape: boolean; pip: boolean; background: boolean;
-    upscaler: UpscalerLevel;
+    upscaler: UpscalerLevel; addonUpdates: boolean; addonsCheckedAt: number;
 }
 const DEFAULTS: PlayerPrefs = {
     chapterMarkers: true, aspectRatio: "default", decoder: "auto", landscape: true, pip: true, background: false,
+    addonUpdates: false, addonsCheckedAt: 0,
     upscaler: boot.app.device === "tv" ? "light" : "best",   // a TV box has a much smaller graphics chip than a phone
 };
 
