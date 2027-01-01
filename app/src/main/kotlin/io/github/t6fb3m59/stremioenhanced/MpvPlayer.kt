@@ -270,7 +270,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         val all = try { JSONObject(mpv.getPropertyString("vo-passes") ?: "{}").optJSONArray("fresh") } catch (_: JSONException) { null } ?: return "no steps known"
         val ours = (0 until all.length()).map(all::getJSONObject).filter { o -> SHADER_STEPS.any { it in o.optString("desc") } }
         val time = ours.sumOf { it.optDouble("avg", 0.0) } / 1e6   // 0 where the graphics chip doesn't say
-        return "${ours.size} steps" + if (time > 0) ", ${"%.1f".format(java.util.Locale.ROOT, time)} ms a frame" else ""
+        return "${ours.size} step${if (ours.size == 1) "" else "s"}" + if (time > 0) ", ${"%.1f".format(java.util.Locale.ROOT, time)} ms a frame" else ""
     }
 
     /** mpv knows a shader by its name, so each sharpness is a file of its own. */

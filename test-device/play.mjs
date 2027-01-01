@@ -110,7 +110,7 @@ try {
     for (const [level, film] of [["off", "small"], ["light", "small"], ["best", "small"], ["best", "large"]]) {
         await tell("mpv.upscaler", level);
         const expected = film === "large" ? "off" : level;
-        const lines = await since(() => tell("mpv.command", ["loadfile", `http://10.0.2.2:8099/${film}.mp4`, "replace"]), expected === "off" ? /upscaler off/ : /upscaler \w+: \d+ steps/);
+        const lines = await since(() => tell("mpv.command", ["loadfile", `http://10.0.2.2:8099/${film}.mp4`, "replace"]), expected === "off" ? /upscaler off/ : /upscaler \w+: \d+ steps?/);
         await tell("mpv.set", "pause", "yes");
         await tell("mpv.set", "time-pos", "10");
         await sleep(4000);
@@ -118,7 +118,7 @@ try {
         await tell("mpv.set", "pause", "no");
         check(lines.includes(`upscaler ${expected}`), `${film} video with ${level}: the player chose ${expected}`);
         if (expected !== "off") {
-            const steps = Number(/upscaler \w+: (\d+) steps/.exec(lines)?.[1] ?? 0);
+            const steps = Number(/upscaler \w+: (\d+) steps?/.exec(lines)?.[1] ?? 0);
             check(expected === "best" ? steps >= 10 : steps >= 1, `${film} video with ${level}: ${steps} upscaler steps were drawn`);
             if (expected === "best") check(/decoder (mediacodec-copy|software)/.test(lines), "the decoder copies its frames for Best");
         }
@@ -152,6 +152,7 @@ try {
         await show();
         await run("document.getElementById('enhanced-upscaler').click(), 1");
         const first = await until(/drawn at/);
+        check(await run("[...document.querySelectorAll('.enhanced-upscaler-menu-layer > :is(.enhanced-close, .enhanced-dismiss-button)')].filter((e) => e.getBoundingClientRect().width > 0).length") === 1, "one close button");
         check(/Video 640 × 360, drawn at 1920 × 1080/.test(first), `the panel says what is going on: ${flat(first)}`);
         shot("panel");
         await pick("upscaler:light");
@@ -160,7 +161,7 @@ try {
         check(/drawn at 3840 × 2160/.test(four) && /This screen shows 1080p/.test(four), `4K is really drawn: ${flat(four)}`);
         await pick("upscalerSharpness:40");
         await pick("upscalerExact:true");
-        check(/Light is working: 1 steps/.test(await until(/Light is working: 1/)), `another sharpness, and exactly what was chosen: ${flat(await said())}`);
+        check(/Light is working: 1 step/.test(await until(/Light is working: 1/)), `another sharpness, and exactly what was chosen: ${flat(await said())}`);
         shot("panel-4k");
         await pick("upscaler:best");
         const best = await until(/Best is working: 1[0-9]/);

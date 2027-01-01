@@ -22,7 +22,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: upscaler-${{ github.ref }}
+  group: upscaler-${{ github.ref }}-${{ inputs.script || 'play' }}-${{ inputs.from_run }}
   cancel-in-progress: true
 env:
   VERSION: 0.3.7-upscaler.3
