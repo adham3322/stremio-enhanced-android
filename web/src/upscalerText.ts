@@ -5,7 +5,7 @@ export interface Choice<T> { value: T; label: string }
 export const LEVELS: Array<Choice<UpscalerLevel>> = [{ value: "off", label: "Off" }, { value: "small", label: "FSRCNNX" }, { value: "large", label: "FSRCNNX Large" }];
 export const TARGETS: Array<Choice<number>> = [{ value: 0, label: "Screen" }, { value: 1080, label: "1080p" }, { value: 1440, label: "1440p" }, { value: 2160, label: "4K" }];
 export const YOUTUBE: Array<Choice<number>> = [{ value: 0, label: "Auto" }, ...[480, 720, 1080, 1440].map((value) => ({ value, label: `${value}p` })), { value: 2160, label: "4K" }];
-export const COMPARE: Array<Choice<boolean>> = [{ value: false, label: "Off" }, { value: true, label: "Left and right" }];
+export const COMPARE: Array<Choice<boolean>> = [{ value: false, label: "Off" }, { value: true, label: "Side by side" }];
 export const LIMITS: Array<Choice<boolean>> = [{ value: false, label: "On" }, { value: true, label: "Off" }];
 export const labelOf = (level: string) => LEVELS.find((l) => l.value === level)?.label ?? level;
 
@@ -16,7 +16,7 @@ export function explain(s: Now, p: Pick<PlayerPrefs, "upscaler" | "upscaleTo" | 
     if (!s.width || !s.outWidth) return ["Waiting for the video"];
     const out = [`Video ${s.width} × ${s.height}, drawn at ${s.outWidth} × ${s.outHeight}`], to = p.upscaleTo === 2160 ? "4K" : `${p.upscaleTo}p`;
     if (s.now !== "off") {
-        out.push(`${labelOf(s.now)} is upscaling: ${s.steps}`);
+        out.push(/^[1-9]/.test(s.steps) ? `${labelOf(s.now)} is upscaling: ${s.steps}` : `${labelOf(s.now)} hasn't drawn anything yet`);
         if (s.now !== p.upscaler && !p.upscalerExact) out.push(`Automatic limits took ${labelOf(s.now)} instead of ${labelOf(p.upscaler)}`);
     } else if (p.upscaler !== "off") out.push(Math.min(s.outWidth / s.width, s.outHeight / s.height) <= LEAST
         ? "Not upscaling: the video is already about as large as what this screen shows" : "Not upscaling: too heavy for this device");

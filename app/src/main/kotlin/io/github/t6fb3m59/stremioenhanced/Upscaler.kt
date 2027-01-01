@@ -40,17 +40,33 @@ enum class Upscaler(val file: String?) {
             }
         }
 
-        /** A shader's [text] that leaves the left half of the film as it was, with a line between the halves. */
+        /**
+         * A shader's [text] for comparing: both halves of the screen show the middle of the film, the left one as it was, with a line between
+         * them. The colours are a picture of their own, which moves along.
+         */
         fun split(text: String): String {
-            val last = Regex("""(?m)^//!DESC aggregation\n//!BIND SUBCONV1\nvec4 hook\(\)\n\{$""")
+            val last = Regex("""(?m)^//!DESC aggregation\n//!BIND SUBCONV1\nvec4 hook\(\)\n\{\nvec2 fcoord = fract\(SUBCONV1_pos \* SUBCONV1_size\);\nvec2 base = SUBCONV1_pos """)
             check(last.findAll(text).count() == 1) { "the shader has no last step" }
             return last.replace(text, """//!DESC aggregation
                 |//!BIND SUBCONV1
                 |//!BIND LUMA
                 |vec4 hook()
                 |{
-                |if (SUBCONV1_pos.x < 0.4992) return vec4(LUMA_tex(LUMA_pos).x, 0.0, 0.0, 1.0);
-                |if (SUBCONV1_pos.x < 0.5008) return vec4(0.9, 0.0, 0.0, 1.0);""".trimMargin())
+                |float x = SUBCONV1_pos.x;
+                |vec2 moved = vec2(x < 0.5 ? x + 0.25 : x - 0.25, SUBCONV1_pos.y);
+                |if (abs(x - 0.5) < 0.0008) return vec4(0.9, 0.0, 0.0, 1.0);
+                |if (x < 0.5) return vec4(LUMA_tex(moved).x, 0.0, 0.0, 1.0);
+                |vec2 fcoord = fract(moved * SUBCONV1_size);
+                |vec2 base = moved """.trimMargin()) + """
+                |
+                |//!HOOK CHROMA
+                |//!DESC comparing
+                |//!BIND CHROMA
+                |vec4 hook()
+                |{
+                |return CHROMA_tex(vec2(CHROMA_pos.x < 0.5 ? CHROMA_pos.x + 0.25 : CHROMA_pos.x - 0.25, CHROMA_pos.y));
+                |}
+                |""".trimMargin()
         }
 
         /**

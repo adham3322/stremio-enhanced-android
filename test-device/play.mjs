@@ -152,7 +152,7 @@ try {
         const flat = (t) => t.replace(/\n/g, " | ");
         await show();
         await run("document.getElementById('enhanced-upscaler').click(), 1");
-        const first = await until(/drawn at/);
+        const first = await until(/is upscaling: 14/);
         check(await run("[...document.querySelectorAll('.enhanced-upscaler-menu-layer > :is(.enhanced-close, .enhanced-dismiss-button)')].filter((e) => e.getBoundingClientRect().width > 0).length") === 1, "one close button");
         check(/Video 640 × 360, drawn at 1920 × 1080/.test(first), `the panel says what is going on: ${flat(first)}`);
         shot("panel");

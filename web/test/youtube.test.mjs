@@ -45,5 +45,6 @@ test("what the upscaler's panel says", async () => {
     const four = { ...s, now: "small", outWidth: 3840, outHeight: 2160, steps: "14 steps" };
     assert.match(explain(four, { ...p, upscaleTo: 2160, upscalerExact: true }).at(-1), /won't see a difference/);
     assert.match(explain({ ...four, screen: 2160, screenMost: 2160 }, { ...p, upscaleTo: 2160 }, true).at(-1), /Many TV boxes show apps in 1080p/);
+    assert.match(explain({ ...four, steps: "0 steps" }, p)[1], /hasn't drawn anything yet/);
     assert.match(explain({ ...s, width: 640, height: 360 }, p)[1], /too heavy/);
 });

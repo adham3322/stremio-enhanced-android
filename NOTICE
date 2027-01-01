@@ -45,7 +45,7 @@ the version named in gradle/libs.versions.toml.
 
 ------------------------------------------------------------------------------
 FSRCNNX (assets/shaders/fsrcnnx-x2-8.glsl and fsrcnnx-x2-16.glsl, unchanged: FSRCNNX_x2_8-0-4-1.glsl and FSRCNNX_x2_16-0-4-1.glsl of release 1.1.
-While comparing, the app gives the player a copy with a changed last step, which leaves the left half of the film as it was)
+While comparing, the app gives the player a copy with a changed last step, which shows the middle of the film twice, once as it was)
 https://github.com/igv/FSRCNN-TensorFlow
 Copyright (C) 2017-2021 igv
 GNU Lesser General Public License, version 3 or later (licenses/LGPL-3.0-or-later.txt, with licenses/GPL-3.0-or-later.txt)

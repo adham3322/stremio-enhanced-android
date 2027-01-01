@@ -95,7 +95,7 @@ function drawHalves() {
     const ask = () => void call<Now>("mpv.upscaler.state").then((s) => {
         const on = s.now !== "off";
         left.textContent = on ? "Without" : "Nothing is upscaled here";
-        right.textContent = on ? labelOf(s.now) : "So both halves are the same";
+        right.textContent = on ? labelOf(s.now) : "So there is nothing to compare";
     }, () => {});
     ask();
     looking = setInterval(() => made.isConnected ? ask() : clearInterval(looking), 1500);

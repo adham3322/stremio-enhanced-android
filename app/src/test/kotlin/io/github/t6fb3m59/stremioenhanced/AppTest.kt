@@ -233,9 +233,10 @@ class AppTest {
         for (file in Upscaler.entries.mapNotNull { it.file }) {
             val text = File("src/main/assets/shaders/$file").readText()
             val out = Upscaler.split(text)
-            assertEquals(file, text.lines().size + 3, out.lines().size)
             assertEquals(file, 1, Regex("(?m)^//!BIND SUBCONV1\\n//!BIND LUMA$").findAll(out).count())
             assertTrue(file, out.contains("return vec4(res[index.x * 2 + index.y], 0, 0, 1);"))
+            assertEquals(file, 1, Regex("(?m)^//!HOOK CHROMA$").findAll(out).count())
+            assertEquals(file, 1, Regex("vec2 base = moved \\+ ").findAll(out).count())
             // the limit the app goes by is the shader's own
             assertTrue(file, text.lines().filter { it.startsWith("//!WHEN") }.all { it == "//!WHEN OUTPUT.w LUMA.w / 1.300 > OUTPUT.h LUMA.h / 1.300 > *" })
         }

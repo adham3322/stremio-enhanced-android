@@ -7,7 +7,7 @@ All notable changes to this project are listed here. Versions follow [SemVer](ht
 Added:
 
 - FSRCNNX Large, next to the small one.
-- Compare: the left half of the film without the upscaler, the right half with it.
+- Compare: the middle of the film twice, side by side, without the upscaler and with it.
 - A quality choice for YouTube titles, which also says what YouTube really sends.
 
 Changed:
