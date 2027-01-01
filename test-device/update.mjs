@@ -56,7 +56,16 @@ async function page() {
 // what Android shows, and a press on it
 const screen = () => { try { text("shell", "uiautomator", "dump", "/sdcard/ui.xml"); return text("shell", "cat", "/sdcard/ui.xml"); } catch { return ""; } };
 const words = (xml) => [...xml.matchAll(/ text="([^"]+)"/g)].map((m) => m[1]).join(" | ");
-async function see(what, tries = 20) { for (let i = 0; i < tries; i++) { const xml = screen(); if (what.test(words(xml))) return xml; await sleep(1500); } return screen(); }
+async function see(what, tries = 30) {
+    for (let i = 0; i < tries; i++) {
+        const xml = screen();
+        // the emulator's own home screen is slow, and says so over everything
+        if (/isn't responding/.test(words(xml))) press(xml, "Close app");
+        else if (what.test(words(xml))) return xml;
+        await sleep(1500);
+    }
+    return screen();
+}
 function press(xml, label) {
     const m = new RegExp(`text="${label}"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`, "i").exec(xml);
     if (!m) return false;
