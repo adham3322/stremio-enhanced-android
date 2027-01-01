@@ -1,5 +1,5 @@
 // What reaches the screen: one frame of a real film in several sizes, with and without the upscaler, as pictures of the screen itself.
-// usage: node pixels.mjs test.apk results   (TV=1: the apps see 1080p on a 4K screen, as on TV boxes)
+// usage: node pixels.mjs test.apk results   (TV=1: the apps see 1080p on a 4K screen, as on TV boxes. ONLY=720: just that film)
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, writeFileSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
@@ -57,7 +57,7 @@ await run("document.documentElement.style.cssText='background:transparent!import
 await tell("player.route", { inPlayer: true, landscape: true, pip: false, background: false });
 await tell("player.fullscreen", true);
 await sleep(3000);
-for (const lines of Object.keys(FILMS)) for (const [level, target, half] of [["off", 0, 0], ["small", 0, 0], ["large", 0, 0], ["small", 2160, 0], ["small", 0, 1]]) {
+for (const lines of Object.keys(FILMS).filter((l) => !process.env.ONLY || l === process.env.ONLY)) for (const [level, target, half] of [["off", 0, 0], ["small", 0, 0], ["large", 0, 0], ["small", 2160, 0], ["small", 0, 1]]) {
     const name = `${lines}-${level}-${target}${half ? "-half" : ""}`, at = said.length;
     await tell("mpv.upscaler", level, target, true, !!half);
     await tell("mpv.command", ["loadfile", `http://10.0.2.2:8099/film-${lines}.mp4`, "replace"]);
