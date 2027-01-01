@@ -7,10 +7,14 @@ import { createServer } from "node:http";
 const [apk, out] = process.argv.slice(2);
 const APP = "io.github.adham3322.stremioupscaler.test";
 mkdirSync(out, { recursive: true });
-const adb = (...a) => execFileSync("adb", a, { maxBuffer: 1 << 28 });
+const adb = (...a) => execFileSync("adb", a, { maxBuffer: 1 << 28, timeout: 90000 });
 const text = (...a) => adb(...a).toString();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const problems = [];
+const began = Date.now();
+const note = (what) => console.log(`[${Math.round((Date.now() - began) / 1000)} s] ${what}`);
+// nothing may hang: a step that takes too long fails, and so does the whole test after ten minutes
+const within = (promise, ms, what) => Promise.race([promise, sleep(ms).then(() => { throw new Error(`took too long: ${what}`); })]);
 const check = (ok, what) => { console.log(`${ok ? "ok  " : "FAIL"} ${what}`); if (!ok) problems.push(what); };
 
 // fine lines and text, small: what an upscaler is for. And one as large as the screen, which should be left alone
@@ -43,21 +47,32 @@ async function page() {
             if (!socket) continue;
             adb("forward", "tcp:9333", `localabstract:${socket}`);
             const tab = (await (await fetch("http://127.0.0.1:9333/json")).json()).find((t) => t.url.startsWith("https://web.stremio.com"));
+            if (i % 10 === 0) note(`page: ${tab?.url ?? "not there yet"}`);
             if (!tab) continue;
             const ws = new WebSocket(tab.webSocketDebuggerUrl);
-            await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
+            await within(new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; }), 10000, "connecting");
             let id = 0; const waiting = new Map();
             ws.onmessage = (e) => { const m = JSON.parse(e.data); waiting.get(m.id)?.(m.result?.result?.value); waiting.delete(m.id); };
-            const run = (expression) => new Promise((ok) => { waiting.set(++id, ok); ws.send(JSON.stringify({ id, method: "Runtime.evaluate", params: { expression, returnByValue: true, awaitPromise: true } })); });
+            const run = (expression) => within(new Promise((ok) => { waiting.set(++id, ok); ws.send(JSON.stringify({ id, method: "Runtime.evaluate", params: { expression, returnByValue: true, awaitPromise: true } })); }), 30000, expression.slice(0, 80));
             if (await run("!!window.__enhancedTests && !!document.getElementById('app')?.children.length")) return run;
             ws.close();
-        } catch { /* not up yet */ }
+        } catch (e) { if (i % 10 === 0) note(`page: ${e.message}`); }
     }
     throw new Error(`Stremio's page didn't come up\n${said.slice(-3000)}`);
 }
-const shot = (name) => writeFileSync(`${out}/${name}.png`, adb("exec-out", "screencap", "-p"));
+const shot = (name) => { note(`picture: ${name}`); writeFileSync(`${out}/${name}.png`, adb("exec-out", "screencap", "-p")); };
 
 let failed = null;
+function finish() {
+    writeFileSync(`${out}/log.txt`, said);
+    console.log("---- the app's log\n" + said.slice(-12000));
+    if (failed) console.log(failed);
+    if (problems.length) console.log(`${problems.length} problems`);
+    log.kill();
+    process.exit(failed || problems.length ? 1 : 0);
+}
+setTimeout(() => { failed = new Error("the whole test took too long"); try { shot("stuck"); } catch { /* then without */ } finish(); }, 600000);
+note("the app is starting");
 try {
     const run = await page();
     await sleep(8000);
@@ -100,8 +115,4 @@ try {
     }
     check(!said.includes("FATAL EXCEPTION"), "no crash");
 } catch (e) { failed = e; }
-writeFileSync(`${out}/log.txt`, said);
-console.log("---- the app's log\n" + said.slice(-9000));
-if (failed) { console.log(failed); process.exit(1); }
-if (problems.length) { console.log(`${problems.length} problems`); process.exit(1); }
-process.exit(0);
+finish();

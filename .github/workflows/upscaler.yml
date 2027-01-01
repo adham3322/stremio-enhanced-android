@@ -9,8 +9,13 @@ on:
         description: Publish the APKs as a release
         type: boolean
         default: false
+      from_run:
+        description: Only run the emulator test, on the app built by this run (its number)
+        type: string
+        default: ""
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: upscaler-${{ github.ref }}
   cancel-in-progress: true
@@ -19,6 +24,7 @@ env:
 
 jobs:
   build:
+    if: ${{ !inputs.from_run }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -66,12 +72,17 @@ jobs:
 
   emulator:
     needs: build
+    if: ${{ !cancelled() && (needs.build.result == 'success' || inputs.from_run) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
-        with: { name: emulator-apk, path: emulator }
+        with:
+          name: emulator-apk
+          path: emulator
+          run-id: ${{ inputs.from_run || github.run_id }}
+          github-token: ${{ github.token }}
       - uses: actions/setup-node@v7
         with:
           node-version: lts/*
