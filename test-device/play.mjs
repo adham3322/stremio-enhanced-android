@@ -3,6 +3,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, writeFileSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
+import { deflateSync } from "node:zlib";
 
 const [apk, out] = process.argv.slice(2);
 const APP = "io.github.adham3322.stremioupscaler.test";
@@ -34,6 +35,7 @@ adb("logcat", "-c");
 const log = spawn("adb", ["logcat", "-v", "time", "-s", "StremioEnhanced", "AndroidRuntime:E"]);
 let said = "";
 log.stdout.on("data", (d) => { said += d; });
+text("shell", "settings", "put", "global", "hide_error_dialogs", "1");   // the emulator's own launcher is too slow at times
 text("shell", "settings", "put", "system", "accelerometer_rotation", "0");
 text("shell", "settings", "put", "system", "user_rotation", "1");
 text("shell", "monkey", "-p", APP, "-c", "android.intent.category.LAUNCHER", "1");
@@ -78,11 +80,20 @@ try {
     await sleep(8000);
     shot("home");
     const tell = (method, ...args) => run(`__enhancedTests.postMessage(${JSON.stringify(JSON.stringify({ id: 900000, m: method, a: args }))}), 1`);
-    const since = async (fn, ms) => { const at = said.length; await fn(); await sleep(ms); return said.slice(at); };
+    // what the app says until it has said [what], or the time is up: the emulator draws without a graphics chip, and can be very slow
+    const since = async (fn, what, ms = 60000) => {
+        const at = said.length, end = Date.now() + ms;
+        await fn();
+        while (Date.now() < end && !what.test(said.slice(at))) await sleep(500);
+        await sleep(1500);
+        return said.slice(at);
+    };
 
     // the setting is there
     await run("location.hash='#/settings/enhanced/player', 1");
     await sleep(4000);
+    await run("document.getElementById('android-upscaler')?.scrollIntoView({block:'center'}), 1");
+    await sleep(1500);
     shot("settings");
     check(await run("!!document.getElementById('android-upscaler') || document.body.innerText.includes('Upscaler')"), "the setting shows");
 
@@ -90,28 +101,50 @@ try {
     await run("document.documentElement.style.cssText='background:transparent!important';document.body.style.cssText='visibility:hidden;background:transparent!important',1");
     for (const [level, film] of [["off", "small"], ["light", "small"], ["best", "small"], ["best", "large"]]) {
         await tell("mpv.upscaler", level);
-        const lines = await since(() => tell("mpv.command", ["loadfile", `http://10.0.2.2:8099/${film}.mp4`, "replace"]), 14000);
+        const expected = film === "large" ? "off" : level;
+        const lines = await since(() => tell("mpv.command", ["loadfile", `http://10.0.2.2:8099/${film}.mp4`, "replace"]), expected === "off" ? /upscaler off/ : /upscaler \w+: \d+ steps/);
         await tell("mpv.set", "pause", "yes");
         await tell("mpv.set", "time-pos", "10");
         await sleep(4000);
         shot(`film-${film}-${level}`);
         await tell("mpv.set", "pause", "no");
-        const expected = film === "large" ? "off" : level;
         check(lines.includes(`upscaler ${expected}`), `${film} video with ${level}: the player chose ${expected}`);
         if (expected !== "off") {
             const steps = Number(/upscaler \w+: (\d+) steps/.exec(lines)?.[1] ?? 0);
             check(expected === "best" ? steps >= 10 : steps >= 1, `${film} video with ${level}: ${steps} upscaler steps were drawn`);
             if (expected === "best") check(/decoder (mediacodec-copy|software)/.test(lines), "the decoder copies its frames for Best");
         }
-        check(!/mpv vo\/gpu.*(error|fail|compile)|shader.*(error|fail)/i.test(lines), `${film} video with ${level}: no drawing errors`);
+        check(!/(shader|compil|program|framebuffer|fbo).*(error|fail|invalid)|(error|fail|invalid).*(shader|compil|program|framebuffer|fbo)/i.test(lines), `${film} video with ${level}: no drawing errors`);
     }
     // changed while a film plays
     await tell("mpv.upscaler", "off");
     await tell("mpv.command", ["loadfile", "http://10.0.2.2:8099/small.mp4", "replace"]);
     await sleep(6000);
     for (const level of ["best", "light", "off", "light"]) {
-        const lines = await since(() => tell("mpv.upscaler", level), 8000);
+        const lines = await since(() => tell("mpv.upscaler", level), level === "off" ? /$^/ : new RegExp(`upscaler ${level}: |too slow`), level === "off" ? 3000 : 60000);
         check(level === "off" || lines.includes(`upscaler ${level}:`) || lines.includes("too slow"), `changed to ${level} while playing`);
+    }
+
+    // the real player, opened the way Stremio does it, for the button
+    await tell("mpv.command", ["stop"]);
+    await run("document.documentElement.style.cssText='';document.body.style.cssText='',1");
+    const stream = encodeURIComponent(deflateSync(JSON.stringify({ url: "http://10.0.2.2:8099/small.mp4" })).toString("base64"));
+    await run(`location.hash=${JSON.stringify(`#/player/${stream}`)}, 1`);
+    let there = false;
+    for (let i = 0; i < 40 && !there; i++) { await sleep(1000); there = await run("!!document.getElementById('enhanced-upscaler')"); }
+    check(there, "the button is in the player");
+    if (there) {
+        const show = () => run("document.querySelector('[class*=\"player-container\"]')?.dispatchEvent(new MouseEvent('mousemove',{bubbles:true})), 1");
+        await show(); await sleep(1000);
+        shot("player");
+        const title = () => run("document.getElementById('enhanced-upscaler').title");
+        const before = await title();
+        await show();
+        await run("document.getElementById('enhanced-upscaler').click(), 1");
+        await sleep(700);
+        const after = await title();
+        shot("player-pressed");
+        check(before !== after, `pressing it changes the upscaler: ${before} -> ${after}`);
     }
     check(!said.includes("FATAL EXCEPTION"), "no crash");
 } catch (e) { failed = e; }

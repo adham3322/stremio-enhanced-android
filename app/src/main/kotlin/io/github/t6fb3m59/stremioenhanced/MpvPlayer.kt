@@ -249,11 +249,12 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         report(JSONObject().put("type", "upscaler").put("now", most.id))
     }
 
-    /** What the shader takes: "13 steps, 4.2 ms a frame". */
+    /** What the shader takes: "14 steps, 4.2 ms a frame". */
     private fun passes(): String {
         val all = try { JSONObject(mpv.getPropertyString("vo-passes") ?: "{}").optJSONArray("fresh") } catch (_: JSONException) { null } ?: return "no steps known"
         val ours = (0 until all.length()).map(all::getJSONObject).filter { o -> SHADER_STEPS.any { it in o.optString("desc") } }
-        return "${ours.size} steps, ${"%.1f".format(java.util.Locale.ROOT, ours.sumOf { it.optDouble("avg", 0.0) } / 1e6)} ms a frame"
+        val time = ours.sumOf { it.optDouble("avg", 0.0) } / 1e6   // 0 where the graphics chip doesn't say
+        return "${ours.size} steps" + if (time > 0) ", ${"%.1f".format(java.util.Locale.ROOT, time)} ms a frame" else ""
     }
 
     private fun writeShaders(context: Context) {
