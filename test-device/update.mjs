@@ -53,8 +53,8 @@ async function page() {
     }
     throw new Error("Stremio's page didn't come up");
 }
-// what Android shows, and a press on it
-const screen = () => { try { text("shell", "uiautomator", "dump", "/sdcard/ui.xml"); return text("shell", "cat", "/sdcard/ui.xml"); } catch { return ""; } };
+// what Android shows, without the app behind it, and a press on it
+const screen = () => { try { text("shell", "uiautomator", "dump", "/sdcard/ui.xml"); return text("shell", "cat", "/sdcard/ui.xml").split("<node").filter((n) => !n.includes(`package="${APP}"`)).join("<node"); } catch { return ""; } };
 const words = (xml) => [...xml.matchAll(/ text="([^"]+)"/g)].map((m) => m[1]).join(" | ");
 async function see(what, tries = 30) {
     for (let i = 0; i < tries; i++) {
@@ -102,7 +102,7 @@ digest = good;
 // the first time Android wants to know whether this app may install anything
 asked = await offer();
 await tap("Update now");
-let xml = await see(/allowed to install|unknown apps|Settings/i);
+let xml = await see(/allowed to install|unknown apps/i, 60);
 console.log("Android says:", words(xml));
 shot("first-time");
 check(/Settings/i.test(words(xml)), "Android asks for permission the first time");
