@@ -133,6 +133,16 @@ test("a link without a subtitle gives way to the next one that works", async () 
     next();
     subtitles = [one("gone", "ara"), one("empty", "ara"), one("empty2", "ara"), one("english", "eng")];
     assert.equal(await get("gone"), "200 line 1");
+    // through Stremio's server: a message there gives way too. If the server can't, the file itself is next, and that's Stremio's to ask
+    next();
+    subtitles = [one("empty", "ara"), one("web", "ara")];
+    files[through(at("empty"))] = `WEBVTT\n\n${MESSAGE.replace(/,/g, ".")}`;
+    const first = await window.fetch(through(at("empty")));
+    assert.equal(`${first.status} ${(await first.text()).split("\n")[2]}`, "200 web 1");
+    assert.equal((await window.fetch(through(at("gone2")))).status, 404);
+    next(); subtitles = [one("gone", "ara"), one("web", "ara")];
+    assert.equal((await window.fetch(through(at("gone")))).status, 404);
+    assert.equal(await get("gone"), "200 web 1");
     // nothing else: it stays as it came. And what isn't a subtitle is nobody's business
     next();
     subtitles = [one("empty", "ara")];
@@ -187,7 +197,16 @@ test("links without a subtitle never reach the menu", async () => {
     // the one that's chosen is there already
     asked.length = 0;
     assert.match(await (await window.fetch(at("web"))).text(), /web 30/);
+    assert.match(await (await window.fetch(through(at("bluray")))).text(), /bluray 30/);
     assert.deepEqual(asked, []);
+
+    // the next episode: Stremio keeps the old one's list for a while
+    state.selected = { ...state.selected, subtitlesPath: { id: "x:1:2" } };
+    assert.deepEqual(menu(), []);
+    const old = state.subtitles; state.subtitles = [one("plain")];
+    assert.deepEqual(menu(), ["plain"]);
+    state.subtitles = old; delete state.selected.subtitlesPath;
+    assert.equal(menu().length, 5);
 
     // the next time nothing is asked. Only numbers are kept, since a link can hold a key
     await new Promise((r) => setTimeout(r, 2000));
@@ -212,30 +231,46 @@ test("links without a subtitle never reach the menu", async () => {
     assert.deepEqual(await settled(), ["fresh"]);
 });
 
-test("a subtitle that was asked for before the film started again doesn't count for the new start", async () => {
+// Stremio asks its own server on the device first, which hands out most files as another kind (it refuses old alphabets)
+const SERVER = "http://127.0.0.1:11480";
+const through = (url) => `${SERVER}/subtitles.vtt?${new URLSearchParams([["from", url]])}`;
+
+test("what comes through Stremio's server is known for what it is", async () => {
+    const { origin, isAt } = await load("../test/syncForTests.ts");
+    const url = "https://subs.example/KEY/a b.srt?x=1&y=2";
+    const same = new URL(url).href;
+    assert.equal(origin(through(url)), same);
+    assert.equal(origin(`${SERVER}/proxy/${new URLSearchParams([["d", "https://subs.example"]])}/k/a.ass?x=1`), "https://subs.example/k/a.ass?x=1");
+    assert.equal(origin(same), same);
+    assert.ok(isAt({ url }, through(url)) && !isAt({ url }, through("https://subs.example/other")));
+});
+
+test("Stremio is only asked again when it fetched no subtitle at all", async () => {
     const listeners = {}, keys = [];
     Object.assign(globalThis, { location: { href: "https://web.stremio.com/#/player/x", hash: "#/player/x", origin: "https://web.stremio.com" }, addEventListener: (type, fn) => { (listeners[type] ??= []).push(fn); } });
     globalThis.KeyboardEvent = class { constructor(type, o) { Object.assign(this, { type }, o); } };
     globalThis.document = { body: { dispatchEvent: (e) => keys.push(e.type + e.key) } };
-    const text = Array.from({ length: 30 }, (_, i) => `${i + 1}\n00:${String(i).padStart(2, "0")}:10,000 --> 00:${String(i).padStart(2, "0")}:12,000\nx ${i + 1}\n`).join("\n");
+    const text = `WEBVTT\n\n${Array.from({ length: 30 }, (_, i) => `00:${String(i).padStart(2, "0")}:10.000 --> 00:${String(i).padStart(2, "0")}:12.000\nx ${i + 1}\n`).join("\n")}`;
     window.core = { getState: async (m) => m === "ctx" ? { profile: { settings: { subtitlesLanguage: "ara" } } } : { subtitles: [], selected: { stream: { subtitles: [{ id: "1", url: "https://subs.example/1", lang: "ara" }] } } } };
-    let free; const slow = new Promise((r) => { free = r; });
-    window.fetch = async () => { await slow; return new Response(text, { headers: { "content-type": "text/plain" } }); };
+    window.fetch = async () => new Response(text, { headers: { "content-type": "text/vtt" } });
     const waits = [], real = globalThis.setTimeout;
     const m = await load("../test/syncForTests.ts");
-    m.setupFetch(); m.setupSubtitleLinks(); m.setupSubtitleSync();
+    m.setupFetch(); m.setupSubtitleLinks(); m.setupSubtitleList(); m.setupSubtitleSync();
     globalThis.setTimeout = (fn, ms, ...a) => ms === 10_000 || ms === 25_000 ? (waits.push(fn), 0) : real(fn, ms, ...a);
+    const later = async () => { waits.at(-1)(); await new Promise((r) => real(r, 50)); return keys.splice(0).join(); };
     try {
+        // the page chooses before the film is handed to the player: that one is shown, and that key would turn it off
+        await window.fetch(through("https://subs.example/1")); m.filmLoads();
+        assert.equal(await later(), "");
         m.filmLoads();
-        const got = window.fetch("https://subs.example/1");
-        m.filmLoads(); free(); await got;
-        await new Promise((r) => real(r, 50));
-        waits.at(-1)(); await new Promise((r) => real(r, 50));
-        assert.deepEqual(keys, ["keydownc", "keyupc"]);
-        // and one from this start does
-        keys.length = 0; m.filmLoads();
-        await window.fetch("https://subs.example/1"); await new Promise((r) => real(r, 50));
-        waits.at(-1)(); await new Promise((r) => real(r, 50));
-        assert.deepEqual(keys, []);
+        assert.equal(await later(), "");
+        // and the app puts it in time
+        m.event("mpv", { type: "prop", name: "duration", value: "3600" });
+        await new Promise((r) => real(r, 20));
+        const sync = m.sent.filter(([name]) => name === "subtitles.sync");
+        assert.equal(sync.length, 1); assert.equal(sync[0][1].length, 30);
+        for (const fn of listeners.hashchange) fn();
+        m.filmLoads(); await window.fetch("https://other.example/1");
+        assert.equal(await later(), "keydownc,keyupc");
     } finally { globalThis.setTimeout = real; }
 });

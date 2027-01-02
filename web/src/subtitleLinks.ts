@@ -15,7 +15,16 @@ const OTHER_THINGS = /json|image|script|video|audio|mpegurl|font|css/;
 export const playerState = async () => await (window as any).core?.getState?.("player").catch(() => null) ?? null;
 export const full = (url: unknown) => { try { return typeof url === "string" ? new URL(url, location.href).href : ""; } catch { return ""; } };
 export const tracksOf = (p: any): any[] => [...p?.subtitles ?? [], ...p?.selected?.stream?.subtitles ?? []];
-export const isAt = (t: any, url: string) => full(t?.url) === url || full(t?.fallbackUrl) === url;
+/** Where a file really is: Stremio first asks its own server on this device for it, which turns it into another kind. */
+export function origin(url: string): string {
+    try {
+        const u = new URL(url), from = u.pathname.endsWith("/subtitles.vtt") && u.searchParams.get("from"), proxied = /^\/proxy\/([^/]+)(\/.*)$/.exec(u.pathname);
+        if (from) return full(from);
+        const host = proxied && new URLSearchParams(proxied[1]).get("d");
+        return host ? full(host + proxied![2] + u.search) : url;
+    } catch { return url; }
+}
+export const isAt = (t: any, url: string) => [full(t?.url), full(t?.fallbackUrl)].includes(origin(url));
 export const languageName = (code: string) => { try { return new Intl.DisplayNames(["en"], { type: "language" }).of(code) ?? code; } catch { return code; } };
 // addons write ara, ar, ar-EG or Arabic
 const plain = (code: unknown) => languageName(String(code ?? "")).replace(/\s*\(.*/, "").toLowerCase();
@@ -35,14 +44,14 @@ let mended = new Map<string, { text: string; language: string }>();   // Stremio
 const say = (text: string) => Helpers.createToast("enhanced-subtitles", "Subtitles", text, "info", 5000);
 export const answer = (m: { text: string; language: string }) => new Response(m.text, { headers: { "content-type": "text/plain; charset=utf-8", [LANGUAGE]: m.language } });
 
-async function mend(url: string, res: Response | null, get: (url: string) => Promise<Response>): Promise<Response | null> {
+async function mend(asked: string, res: Response | null, get: (url: string) => Promise<Response>): Promise<Response | null> {
     if (!inPlayer() || res?.ok && OTHER_THINGS.test(res.headers.get("content-type") ?? "")) return null;
-    const before = mended.get(url);
+    const url = origin(asked), before = mended.get(url);
     if (before) return answer(before);
     const copy = res?.ok ? res.clone() : null;
     const p = await within(playerState(), STATE), tracks = tracksOf(p), track = tracks.find((t) => isAt(t, url));
-    // a second address of its own is Stremio's to try
-    if (!track || !copy && full(track.url) === url && track.fallbackUrl && full(track.fallbackUrl) !== url) { void copy?.body?.cancel(); return null; }
+    // a second address of its own is Stremio's to try, and after its server the file itself
+    if (!track || !copy && asked !== url || !copy && full(track.url) === url && track.fallbackUrl && full(track.fallbackUrl) !== url) { void copy?.body?.cancel(); return null; }
     if (copy && !isMessage(decode(new Uint8Array(await copy.arrayBuffer()), track.lang))) return null;
 
     const film = location.hash, end = performance.now() + ALL;

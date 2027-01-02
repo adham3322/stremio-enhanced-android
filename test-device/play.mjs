@@ -179,7 +179,7 @@ try {
         check(/Sharpness: Medium/.test(await until(/Sharpness: /)), `sharpness is drawn: ${flat(await said())}`);
         shot("panel-sharpness");
         await pick("upscaler:off");
-        const alone = await until(/^(?!.*is upscaling)[^]*Sharpness: Medium/);
+        const alone = await until(/^(?![^]*is upscaling)[^]*Sharpness: Medium/);
         check(/Sharpness: Medium/.test(alone) && !/is upscaling/.test(alone), `and without the upscaler: ${flat(alone)}`);
         await pick("upscaler:small");
         check(/is upscaling: 14[^]*Sharpness: Medium/.test(await until(/is upscaling: 14/)), `both again: ${flat(await said())}`);

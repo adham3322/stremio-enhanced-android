@@ -3,15 +3,15 @@
 // menu then has both: this one, and the file as it was. It has nothing to do with the Auto Sync that Stremio's supporters get.
 import Helpers from "@enhanced/utils/Helpers";
 import { existsSync, readFileSync, writeFileSync, ROOT } from "./shims/fs";
-import { onFetched } from "./host/fetch";
-import { loading, onLoad } from "./host/loading";
+import { onAsked, onFetched } from "./host/fetch";
+import { onLoad } from "./host/loading";
 import { onPrefs, prefs } from "./host/prefs";
 import { log } from "./log";
 import { on, tell } from "./native";
 import { context } from "./page";
 import { inPlayer } from "./player";
 import { decode, isStyled, retime, timesOf, type Times } from "./subtitleFile";
-import { isAt, LANGUAGE, languageName, playerState, sameLanguage, tracksOf } from "./subtitleLinks";
+import { full, isAt, LANGUAGE, languageName, origin, playerState, sameLanguage, tracksOf } from "./subtitleLinks";
 
 interface Timing { speed: number; shift: number }
 interface Shown { url: string; name: string; text: string; times: Times }
@@ -26,7 +26,7 @@ let state: State = "", timing: Timing | null = null;
 let length = 0, embedded = false, asked = false;
 let chosen = false;   // just now, by Stremio or in its menu. Otherwise the film only started again
 let handed = new Map<string, { times: number; at: number }>();   // files given back in this film: how often, and when last
-let fetched = false, reminders: Array<ReturnType<typeof setTimeout>> = [];   // for this loading of the film
+let asks = new Set<string>(), reminders: Array<ReturnType<typeof setTimeout>> = [];   // asks: what the page fetched since it opened this film
 
 // --- what was found before, for this film and file
 export const keyOf = (t: Times, length: number) => [Math.round(length), t.starts.length, t.starts[0], t.ends[t.ends.length - 1]].join("/");
@@ -76,10 +76,9 @@ async function hand(t: Timing) {
     state = "moved";
     const times = (handed.get(now.url)?.times ?? 0) + 1;
     handed.set(now.url, { times, at: performance.now() });
-    fetched = true;
-    const name = `${now.name}, in time${times > 1 ? ` ${times}` : ""}.${isStyled(now.text) ? "ass" : "srt"}`;
+    const web = /^\ufeff?WEBVTT/.test(now.text), name = `${now.name}, in time${times > 1 ? ` ${times}` : ""}.${isStyled(now.text) ? "ass" : web ? "vtt" : "srt"}`;
     const data = new DataTransfer();
-    data.items.add(new File([retime(now.text, rest.speed, rest.shift)], name, { type: "application/x-subrip" }));
+    data.items.add(new File([retime(now.text, rest.speed, rest.shift)], name, { type: web ? "text/vtt" : "application/x-subrip" }));
     window.dispatchEvent(new DragEvent("drop", { dataTransfer: data, cancelable: true }));
     log.info(`subtitles: ${moveOf(t) || "back to how they were"}`);
     Helpers.createToast("enhanced-subtitles", "Subtitles", `Lined up with the film: ${moveOf(t) || "as they were"}`, "info", 4000);
@@ -88,20 +87,22 @@ async function hand(t: Timing) {
 /** On a slow device Stremio can miss its own choice of a subtitle, when the film is loaded twice. Its key for subtitles makes the same choice. */
 async function remind() {
     const p = await playerState(), wanted = (await context())?.profile?.settings?.subtitlesLanguage;
-    if (fetched || embedded || !inPlayer() || !wanted || p?.streamState?.subtitlesEnabled === false) return;
-    if (!tracksOf(p).some((t) => sameLanguage(t?.lang, wanted))) return;
-    fetched = true;
+    if (embedded || handed.size || !inPlayer() || !wanted || p?.streamState?.subtitlesEnabled === false) return;
+    const tracks = tracksOf(p);
+    // that key turns them off as well, so never when one may be there: no file was asked for since the film was opened
+    if (!tracks.some((t) => sameLanguage(t?.lang, wanted)) || tracks.some((t) => asks.has(full(t?.url)) || asks.has(full(t?.fallbackUrl)))) return;
     log.info("subtitles: none was chosen, so Stremio is asked again");
     for (const type of ["keydown", "keyup"]) document.body.dispatchEvent(new KeyboardEvent(type, { key: "c", code: "KeyC", bubbles: true, cancelable: true }));
 }
 
 export function setupSubtitleSync() {
-    onFetched(async (url, res, began) => {
+    onAsked((url) => { if (inPlayer()) asks.add(origin(url)); });
+    onFetched(async (asked_, res) => {
+        const url = origin(asked_);
         if (!inPlayer() || !res.ok || /json|image|script|video|audio|mpegurl|font/.test(res.headers.get("content-type") ?? "")) return;
         const copy = res.clone();   // now: later the page has read it
         const track = tracksOf(await playerState()).find((t) => isAt(t, url));
         if (!track) return void copy.body?.cancel();
-        if (began === loading()) fetched = true;
         void copy.arrayBuffer().then((b) => {
             const language = res.headers.get(LANGUAGE) ?? track.lang, text = decode(new Uint8Array(b), language), times = timesOf(text);
             tell("subtitles.stop");
@@ -114,7 +115,7 @@ export function setupSubtitleSync() {
     });
     // everything the player was given before is gone from it then
     onLoad(() => {
-        handed = new Map(); timing = null; state = ""; asked = false; fetched = false;
+        handed = new Map(); timing = null; state = ""; asked = false;
         for (const t of reminders) clearTimeout(t);
         reminders = [10_000, 25_000].map((ms) => setTimeout(() => void remind(), ms));
     });
@@ -151,7 +152,7 @@ export function setupSubtitleSync() {
     // another film, or none
     window.addEventListener("hashchange", () => {
         tell("subtitles.stop");
-        shown = null; timing = null; state = ""; length = 0; handed = new Map();
+        shown = null; timing = null; state = ""; length = 0; handed = new Map(); asks = new Set();
         for (const t of reminders) clearTimeout(t);
     });
 }

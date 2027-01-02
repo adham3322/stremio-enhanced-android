@@ -7,6 +7,9 @@ All notable changes to this project are listed here. Versions follow [SemVer](ht
 Fixed:
 
 - Some addons list links that hold no subtitle, only a message like "No subtitles available" that stays on screen, or nothing at all. They're no longer in Stremio's menu: the app opens every link when the film starts, and lists the ones that work.
+- Most subtitles disappeared after ten seconds: the app thought that Stremio had chosen none, and pressed the key that turns them off.
+- Most subtitles were not put in time with the film: only files in old alphabets were.
+- From one episode to the next, the old one's subtitles could stay for a moment.
 - If all links in your language are empty, it says so and your second language is used.
 
 Added:

@@ -9,7 +9,7 @@ import { log } from "./log";
 import { context } from "./page";
 import { inPlayer } from "./player";
 import { decode, isMessage, isRefusal, nameIn, shortName } from "./subtitleFile";
-import { answer, byLikeness, full, languageName, sameLanguage, within } from "./subtitleLinks";
+import { answer, byLikeness, full, languageName, origin, sameLanguage, within } from "./subtitleLinks";
 
 interface Verdict { ok: boolean; name: string }
 const FILE = ROOT + "subtitle-links.json", KEPT = 2000, DAY = 86_400_000, DAYS = { ok: 30, dead: 3 };
@@ -22,6 +22,7 @@ let queue: any[] = [], asked = new Set<string>(), opened = 0, running = 0, busy 
 let shown = false, timer: ReturnType<typeof setTimeout> | undefined, told = false;   // not before all are known, or after a while: Stremio takes the first good one it sees
 let version = 0, last: { key: string; list: any[] } | null = null;
 let wanted: string[] = [];
+let first = { list: "", title: "" };   // for which title a list was seen first
 
 // --- what was found before. Links can hold an addon's key, so only a number made from each is stored
 export function mark(url: string): string {
@@ -103,6 +104,10 @@ const refresh = () => { soon ??= setTimeout(() => { soon = undefined; version++;
 export function tidy(state: any): any {
     const all: any[] = state?.subtitles;
     if (!Array.isArray(all) || !all.length || !inPlayer()) return state;
+    // going from one episode to the next, Stremio's core keeps the old one's list until the new one comes
+    const seen = { list: all.map((t) => t.url).join("\n"), title: JSON.stringify(state.selected?.subtitlesPath ?? state.selected?.streamRequest?.path ?? null) };
+    if (seen.list !== first.list) first = seen;
+    if (seen.title !== first.title) return { ...state, subtitles: [] };
     const key = [location.hash.length, all.length, all[0].url, all[all.length - 1].url, all.map((t) => t.id).join().length].join();
     if (last?.key === `${key} ${version} ${shown}`) return { ...state, subtitles: last.list };
     for (const t of all) {
@@ -141,7 +146,7 @@ async function report(all: any[], list: any[]) {
 }
 
 export function setupSubtitleList() {
-    answerFirst((url) => { const m = inPlayer() ? texts.get(url) : undefined; return m ? answer(m) : null; });
+    answerFirst((url) => { const m = inPlayer() && texts.size ? texts.get(origin(url)) : undefined; return m ? answer(m) : null; });
     window.addEventListener("hashchange", () => {
         for (const url of unsure) verdicts.delete(url);
         unsure.clear();

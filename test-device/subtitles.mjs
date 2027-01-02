@@ -28,12 +28,13 @@ film("film.mkv", "-ac", "2");
 film("around.mkv", "-filter:a", "aformat=channel_layouts=stereo,pan=5.1|c0=0.3*c0|c1=0.3*c1|c2=0.7*c0+0.7*c1|c3=0.1*c0|c4=0.2*c0|c5=0.2*c1");
 film("mono.mkv", "-ac", "1");
 
-// --- its subtitles: line N says "سطر N" in Windows' old Arabic alphabet, as many files still do
+// --- its subtitles: line N says "سطر N", in today's alphabet, which Stremio's server on the device hands out as another kind, and in
+// Windows' old Arabic one, as many files still are, which it refuses: then Stremio gets the file itself
 const lines = JSON.parse(readFileSync(new URL("detour-lines.json", import.meta.url))).lines;
 const clock = (t) => { const ms = Math.max(0, Math.round(t * 1000)); return `${[ms / 3600000, ms / 60000 % 60, ms / 1000 % 60].map((n) => String(Math.floor(n)).padStart(2, "0")).join(":")},${String(ms % 1000).padStart(3, "0")}`; };
 const WORD = Buffer.from([0xd3, 0xd8, 0xd1]);   // سطر
 const file = (speed, shift, word = WORD) => Buffer.concat(lines.flatMap(([a, b], i) => [Buffer.from(`${i + 1}\r\n${clock((a - shift) / speed)} --> ${clock((b - shift) / speed)}\r\n`), word, Buffer.from(` ${i + 1}\r\n\r\n`)]));
-const SUBTITLES = { "late.srt": file(1, 7.3), "pal.srt": file(25 / 23.976, 0), "right.srt": file(1, 0), "english.srt": file(1, 0, Buffer.from("line")),
+const SUBTITLES = { "late.srt": file(1, 7.3, Buffer.from("سطر")), "pal.srt": file(25 / 23.976, 0), "right.srt": file(1, 0), "english.srt": file(1, 0, Buffer.from("line")),
     "message.srt": Buffer.from("1\r\n00:00:00,000 --> 02:30:00,000\r\nNo subtitles available\r\n") };
 // as an addon names them: the release is in the first line
 SUBTITLES["named.srt"] = Buffer.concat([Buffer.from("0\r\n00:00:00,000 --> 00:00:01,000\r\n• SubDL Subtitles v1.2.3 •\r\nDetour.1945.WEB-DL.x264\r\nSomeone\r\n\r\n"), file(1, 0, Buffer.from("سطر"))]);
