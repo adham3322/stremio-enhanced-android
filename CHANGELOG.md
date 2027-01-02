@@ -2,6 +2,12 @@
 
 All notable changes to this project are listed here. Versions follow [SemVer](https://semver.org); the release notes on GitHub carry the details.
 
+## 0.3.7-upscaler.8 (2027-01-02)
+
+Fixed:
+
+- Some addons list links that hold no subtitle, only a message like "No subtitles available" that stays on screen, or nothing at all. The next one that works takes its place by itself: in the same language, the best match for your film first, and in your second language if there's none.
+
 ## 0.3.7-upscaler.7 (2027-01-02)
 
 Added:

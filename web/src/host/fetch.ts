@@ -12,6 +12,11 @@ const hooks: Hook[] = [];
 /** Hears about everything the page fetched, before the page does. To read it, take a clone. The page doesn't wait long for it. */
 export const onFetched = (fn: Hook) => void hooks.push(fn);
 
+type Mend = (url: string, res: Response | null, get: (url: string) => Promise<Response>) => Promise<Response | null>;
+let mend: Mend | null = null;
+/** Lets [fn] give the page something better than what came, or than nothing. It gets a way to fetch other things, and says null to leave it. */
+export const mendWith = (fn: Mend) => { mend = fn; };
+
 async function appFetch(req: Request): Promise<Response> {
     req.signal.throwIfAborted();
     const id = ++nextId;
@@ -48,9 +53,14 @@ export function setupFetch() {
         }
     };
     window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-        const res = await ask(input, init);
+        const url = new URL(input instanceof Request ? input.url : input, location.href).href;
+        const reads = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase() === "GET";
+        let res: Response | null = null, problem: any;
+        try { res = await ask(input, init); } catch (e) { problem = e; }
+        if (mend && reads && problem?.name !== "AbortError") try { res = await mend(url, res, (u) => ask(u)) ?? res; } catch { /* then as it came */ }
+        if (!res) throw problem;
         for (const fn of hooks) try {
-            await Promise.race([fn(new URL(input instanceof Request ? input.url : input, location.href).href, res), new Promise((r) => setTimeout(r, 1500))]);
+            await Promise.race([fn(url, res), new Promise((r) => setTimeout(r, 1500))]);
         } catch { /* the page gets it all the same */ }
         return res;
     };

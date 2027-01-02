@@ -21,6 +21,12 @@ export function timesOf(text: string): Times {
     return { starts: good.map((x) => x[0]), ends: good.map((x) => x[1]) };
 }
 
+/** Whether it's a message in the place of a subtitle: a line or two, or one that stays for ages. Files with only a film's signs have more. */
+export function isMessage(text: string): boolean {
+    const { starts, ends } = timesOf(text);
+    return starts.length <= 2 || starts.length <= 6 && starts.some((s, i) => ends[i] - s > 300);
+}
+
 /** The file with every time at [speed] times what it was, plus [shift] seconds. */
 export function retime(text: string, speed: number, shift: number): string {
     // lines from before the film starts have no time of their own: too short to see

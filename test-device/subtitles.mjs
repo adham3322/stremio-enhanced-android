@@ -33,11 +33,13 @@ const lines = JSON.parse(readFileSync(new URL("detour-lines.json", import.meta.u
 const clock = (t) => { const ms = Math.max(0, Math.round(t * 1000)); return `${[ms / 3600000, ms / 60000 % 60, ms / 1000 % 60].map((n) => String(Math.floor(n)).padStart(2, "0")).join(":")},${String(ms % 1000).padStart(3, "0")}`; };
 const WORD = Buffer.from([0xd3, 0xd8, 0xd1]);   // سطر
 const file = (speed, shift, word = WORD) => Buffer.concat(lines.flatMap(([a, b], i) => [Buffer.from(`${i + 1}\r\n${clock((a - shift) / speed)} --> ${clock((b - shift) / speed)}\r\n`), word, Buffer.from(` ${i + 1}\r\n\r\n`)]));
-const SUBTITLES = { "late.srt": file(1, 7.3), "pal.srt": file(25 / 23.976, 0), "right.srt": file(1, 0), "english.srt": file(1, 0, Buffer.from("line")) };
+const SUBTITLES = { "late.srt": file(1, 7.3), "pal.srt": file(25 / 23.976, 0), "right.srt": file(1, 0), "english.srt": file(1, 0, Buffer.from("line")),
+    "message.srt": Buffer.from("1\r\n00:00:00,000 --> 02:30:00,000\r\nNo subtitles available\r\n") };
 const asked = [];
 createServer((q, r) => {
     const name = q.url.slice(1).split("?")[0];
     if (SUBTITLES[name]) { asked.push(name); r.writeHead(200, { "content-type": "application/x-subrip", "access-control-allow-origin": "*" }); return r.end(SUBTITLES[name]); }
+    if (name.endsWith(".srt")) { asked.push(name); r.writeHead(404, { "access-control-allow-origin": "*" }); return r.end("not here"); }
     const path = `${out}/${name}`, size = statSync(path).size, m = /bytes=(\d+)-(\d*)/.exec(q.headers.range ?? "");
     const from = m ? +m[1] : 0, to = m?.[2] ? +m[2] : size - 1, body = Buffer.alloc(to - from + 1), f = openSync(path, "r");
     readSync(f, body, 0, body.length, from); closeSync(f);
@@ -189,6 +191,19 @@ try {
     await sleep(3000);
     check(/Subtitles: in time with the film/.test(await status()), `a file that's right stays as it is: ${/Timing[^\n]*/.exec(fine)?.[0]} | ${(await status()).split("\n").pop()}`);
     await closePanel();
+
+    // --- links that hold no subtitle: a message, and one that isn't there
+    for (const [links, word] of [[["message.srt", "broken.srt", "right.srt"], "سطر"], [["broken.srt", "message.srt"], "line"]]) {
+        await run("history.back(), 1"); await sleep(3000);
+        from = said.length; asked.length = 0;
+        await open("film.mkv", ["english.srt", "eng"], ...links.map((l) => [l, "ara"]));
+        await until(/subtitles: a link without/, from, 60000);
+        await sleep(3000);
+        shot(`instead-of-${links[0]}`);
+        await sleep(25000);
+        const instead = await inTime(some);
+        check(!asked[0].startsWith("right") && instead.right >= 4 && instead.seen.filter((s) => s.startsWith(word)).length >= 4, `${links} gives ${instead.seen}; asked for ${asked}; ${/a link without[^\n]*/.exec(said.slice(from))?.[0]}`);
+    }
 
     // --- clear speech, on each kind of sound
     await tell("mpv.set", "pause", "no");

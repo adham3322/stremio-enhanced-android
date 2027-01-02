@@ -11,6 +11,7 @@ import { on, tell } from "./native";
 import { context } from "./page";
 import { inPlayer } from "./player";
 import { decode, isStyled, retime, timesOf, type Times } from "./subtitleFile";
+import { isAt, LANGUAGE, languageName, playerState, sameLanguage, tracksOf } from "./subtitleLinks";
 
 interface Timing { speed: number; shift: number }
 interface Shown { url: string; name: string; text: string; times: Times }
@@ -26,8 +27,6 @@ let length = 0, embedded = false, asked = false;
 let chosen = false;   // just now, by Stremio or in its menu. Otherwise the film only started again
 let handed = new Map<string, { times: number; at: number }>();   // files given back in this film: how often, and when last
 let fetched = false, reminders: Array<ReturnType<typeof setTimeout>> = [];   // for this loading of the film
-
-const player = async () => await (window as any).core?.getState?.("player").catch(() => null) ?? null;
 
 // --- what was found before, for this film and file
 export const keyOf = (t: Times, length: number) => [Math.round(length), t.starts.length, t.starts[0], t.ends[t.ends.length - 1]].join("/");
@@ -66,7 +65,7 @@ function begin() {
 }
 
 async function hand(t: Timing) {
-    const now = shown, p = await player();
+    const now = shown, p = await playerState();
     // turned off, or another one chosen, since it was asked
     if (!now || now !== shown || embedded || p?.streamState?.subtitlesEnabled === false) return;
     // Stremio remembers a delay set by hand for this title, and adds it to any file
@@ -86,35 +85,28 @@ async function hand(t: Timing) {
     Helpers.createToast("enhanced-subtitles", "Subtitles", `Lined up with the film: ${moveOf(t) || "as they were"}`, "info", 4000);
 }
 
-const full = (url: unknown) => { try { return typeof url === "string" ? new URL(url, location.href).href : ""; } catch { return ""; } };
-/** The subtitle of this film that comes from [url], if it's one. */
-async function trackAt(url: string): Promise<any> {
-    const p = await player();
-    return [...p?.subtitles ?? [], ...p?.selected?.stream?.subtitles ?? []].find((t: any) => full(t?.url) === url || full(t?.fallbackUrl) === url);
-}
 /** On a slow device Stremio can miss its own choice of a subtitle, when the film is loaded twice. Its key for subtitles makes the same choice. */
 async function remind() {
-    const p = await player(), wanted = (await context())?.profile?.settings?.subtitlesLanguage;
+    const p = await playerState(), wanted = (await context())?.profile?.settings?.subtitlesLanguage;
     if (fetched || embedded || !inPlayer() || !wanted || p?.streamState?.subtitlesEnabled === false) return;
-    if (![...p?.subtitles ?? [], ...p?.selected?.stream?.subtitles ?? []].some((t: any) => languageName(t?.lang ?? "") === languageName(wanted))) return;
+    if (!tracksOf(p).some((t) => sameLanguage(t?.lang, wanted))) return;
     fetched = true;
     log.info("subtitles: none was chosen, so Stremio is asked again");
     for (const type of ["keydown", "keyup"]) document.body.dispatchEvent(new KeyboardEvent(type, { key: "c", code: "KeyC", bubbles: true, cancelable: true }));
 }
-const languageName = (code: string) => { try { return new Intl.DisplayNames(["en"], { type: "language" }).of(code) ?? code; } catch { return code; } };
 
 export function setupSubtitleSync() {
     onFetched(async (url, res) => {
         if (!inPlayer() || !res.ok || /json|image|script|video|audio|mpegurl|font/.test(res.headers.get("content-type") ?? "")) return;
         const copy = res.clone();   // now: later the page has read it
-        const track = await trackAt(url);
+        const track = tracksOf(await playerState()).find((t) => isAt(t, url));
         if (!track) return void copy.body?.cancel();
         fetched = true;
         void copy.arrayBuffer().then((b) => {
-            const text = decode(new Uint8Array(b), track.lang), times = timesOf(text);
+            const language = res.headers.get(LANGUAGE) ?? track.lang, text = decode(new Uint8Array(b), language), times = timesOf(text);
             tell("subtitles.stop");
             state = "";
-            shown = times.starts.length < 20 ? null : { url, name: languageName(track.lang), text, times };
+            shown = times.starts.length < 20 ? null : { url, name: languageName(language), text, times };
             asked = false;
             chosen = true;
             begin();
