@@ -37,14 +37,18 @@ test("what the panel says", () => {
 });
 
 test("what the upscaler's panel says", async () => {
-    const { explain } = await load("upscalerText.ts");
-    const s = { now: "off", width: 1920, height: 1080, outWidth: 1920, outHeight: 1080, dropped: 0, steps: "", screen: 1080, screenMost: 1080 };
-    const p = { upscaler: "small", upscaleTo: 0, upscalerExact: false };
+    const { explain, doneTo } = await load("upscalerText.ts");
+    const s = { now: "off", sharp: 0, width: 1920, height: 1080, outWidth: 1920, outHeight: 1080, dropped: 0, steps: "", screen: 1080, screenMost: 1080 };
+    const p = { upscaler: "small", upscaleTo: 0, upscalerExact: false, sharpness: 0 };
     assert.match(explain(s, p)[1], /Not upscaling: the video is already about as large/);
     assert.match(explain(s, { ...p, upscaleTo: 2160 }).at(-1), /only shows 1080p, so no more/);
     const four = { ...s, now: "small", outWidth: 3840, outHeight: 2160, steps: "14 steps" };
     assert.match(explain(four, { ...p, upscaleTo: 2160, upscalerExact: true }).at(-1), /won't see a difference/);
     assert.match(explain({ ...four, screen: 2160, screenMost: 2160 }, { ...p, upscaleTo: 2160 }, true).at(-1), /Many TV boxes show apps in 1080p/);
     assert.match(explain({ ...four, steps: "0 steps" }, p)[1], /hasn't drawn anything yet/);
+    assert.ok(!explain(s, p).some((l) => /harp/.test(l)), "not a word about sharpness when it's off");
+    assert.ok(explain({ ...s, sharp: 60 }, { ...p, sharpness: 60 }).includes("Sharpness: Medium"));
+    assert.ok(explain({ ...s, width: 3840, height: 2160 }, { ...p, sharpness: 60 }).includes("Not sharpened: the video is larger than the screen"));
+    assert.deepEqual([["off", 0], ["off", 30], ["small", 0], ["large", 60]].map(([now, sharp]) => doneTo({ now, sharp })), [null, "Sharpness", "FSRCNNX", "FSRCNNX Large + sharpness"]);
     assert.match(explain({ ...s, width: 640, height: 360 }, p)[1], /too heavy/);
 });

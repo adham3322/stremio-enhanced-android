@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { load } from "./bundle.mjs";
 
 test("the upscaler starts small, and a choice is kept", async () => {
-    for (const device of ["phone", "tv"]) assert.equal((await load("host/prefs.ts", { device })).prefs.upscaler, "small");
+    for (const device of ["phone", "tv"]) { const { prefs } = await load("host/prefs.ts", { device }); assert.deepEqual([prefs.upscaler, prefs.sharpness], ["small", 0]); }
     const fresh = await load("host/prefs.ts");
     fresh.setPref("upscaler", "off");
     const written = fresh.sent.find(([m, name]) => m === "fs.write" && name === "player-settings.json");
@@ -21,9 +21,9 @@ test("choices from before there were two sizes still mean something", async () =
 
 test("the app hears every choice", async () => {
     const p = await load("host/prefs.ts");
-    for (const [key, value] of [["upscaleTo", 2160], ["youtubeQuality", 1080], ["upscalerExact", true]]) p.setPref(key, value);
+    for (const [key, value] of [["upscaleTo", 2160], ["youtubeQuality", 1080], ["sharpness", 60], ["upscalerExact", true]]) p.setPref(key, value);
     const saved = JSON.parse(p.sent.filter(([m]) => m === "fs.write").pop()[2]);
-    assert.deepEqual([saved.upscaleTo, saved.youtubeQuality, saved.upscalerExact], [2160, 1080, true]);
+    assert.deepEqual([saved.upscaleTo, saved.youtubeQuality, saved.sharpness, saved.upscalerExact], [2160, 1080, 60, true]);
 });
 
 test("comparing is for now only", async () => {

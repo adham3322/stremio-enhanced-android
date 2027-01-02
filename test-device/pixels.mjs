@@ -57,9 +57,9 @@ await run("document.documentElement.style.cssText='background:transparent!import
 await tell("player.route", { inPlayer: true, landscape: true, pip: false, background: false });
 await tell("player.fullscreen", true);
 await sleep(3000);
-for (const lines of Object.keys(FILMS).filter((l) => !process.env.ONLY || l === process.env.ONLY)) for (const [level, target, half] of [["off", 0, 0], ["small", 0, 0], ["large", 0, 0], ["small", 2160, 0], ["small", 0, 1]]) {
-    const name = `${lines}-${level}-${target}${half ? "-half" : ""}`, at = said.length;
-    await tell("mpv.upscaler", level, target, true, !!half);
+for (const lines of Object.keys(FILMS).filter((l) => !process.env.ONLY || l === process.env.ONLY)) for (const [level, target, half, sharp] of [["off", 0, 0, 0], ["off", 0, 0, 60], ["off", 0, 1, 60], ["small", 0, 0, 0], ["small", 0, 0, 60], ["small", 0, 1, 60]]) {
+    const name = `${lines}-${level}-${target}${half ? "-half" : ""}${sharp ? `-sharp${sharp}` : ""}`, at = said.length;
+    await tell("mpv.upscaler", level, target, true, !!half, sharp);
     await tell("mpv.command", ["loadfile", `http://10.0.2.2:8099/film-${lines}.mp4`, "replace"]);
     for (let i = 0; i < 40 && !/playing /.test(said.slice(at)); i++) await sleep(500);
     await tell("mpv.set", "pause", "yes");

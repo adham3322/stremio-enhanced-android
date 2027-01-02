@@ -25,7 +25,7 @@ concurrency:
   group: upscaler-${{ github.ref }}-${{ inputs.script || 'play' }}-${{ inputs.from_run }}
   cancel-in-progress: true
 env:
-  VERSION: 0.3.7-upscaler.5
+  VERSION: 0.3.7-upscaler.6
 
 jobs:
   build:

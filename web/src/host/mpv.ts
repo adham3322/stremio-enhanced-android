@@ -227,7 +227,7 @@ export function setupMpv() {
         sendToPage(IPC_CHANNELS.PIP_STATE_CHANGED, pipOn);
     });
     onPrefs(aspect);
-    const upscaler = () => tell("mpv.upscaler", prefs.upscaler, prefs.upscaleTo, prefs.upscalerExact, session.compare);
+    const upscaler = () => tell("mpv.upscaler", prefs.upscaler, prefs.upscaleTo, prefs.upscalerExact, session.compare, prefs.sharpness);
     onPrefs(upscaler);
     upscaler();
     window.addEventListener("online", () => { if (retry) { clearTimeout(retry); retry = setTimeout(tryAgain, 500); } });

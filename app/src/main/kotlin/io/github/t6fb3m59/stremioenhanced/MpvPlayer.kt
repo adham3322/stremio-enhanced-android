@@ -53,6 +53,11 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
     private var exact = false   // the choice counts as it is, however slow
     private var split = false   // only the right half, to compare
     @Volatile private var upscaler = Upscaler.OFF   // what this film gets
+    private var wantedSharp = 0   // in percent
+    private var tooSharp = false   // the device turned out too slow even for that
+    @Volatile private var sharp = 0   // what this film gets
+    private val redrawn get() = upscaler != Upscaler.OFF || sharp > 0
+    private val drawing get() = upscaler.id + if (sharp > 0) " with sharpness $sharp" else ""
     private var shader = ""
     private var decoder = "mediacodec,mediacodec-copy"   // what the page asked for
     private var screen = Size(0, 0)
@@ -201,7 +206,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
             "$it ${of("video-params/w")}x${of("video-params/h")} ${of("video-params/gamma") ?: ""}, decoder ${of("hwdec-current") ?: "software"}"
         }
         val sound = of("current-tracks/audio/codec")?.let { "$it ${of("audio-params/channel-count")} channels, through ${of("current-ao")}" }
-        AppLog.info("player", "playing ${video ?: "no video"}; ${sound ?: "no sound"}; upscaler ${upscaler.id}")
+        AppLog.info("player", "playing ${video ?: "no video"}; ${sound ?: "no sound"}; upscaler $drawing")
     } }
 
     /** Dolby Vision from UHD discs has two layers. mpv keeps frames back to pair them, and a decoder tied to the surface runs out. */
@@ -211,9 +216,11 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
     } }
 
     /** The choice in the page. A new one gets a new try, also on a device that was too slow. */
-    fun setUpscaler(level: Upscaler, exactly: Boolean, half: Boolean) { run {
-        if (wanted == level && exact == exactly && split == half) return@run
+    fun setUpscaler(level: Upscaler, exactly: Boolean, half: Boolean, sharpness: Int) { run {
+        if (wanted == level && exact == exactly && split == half && wantedSharp == sharpness) return@run
         if (wanted != level || exact != exactly) most = Upscaler.LARGE
+        if (wantedSharp != sharpness || exact != exactly) tooSharp = false
+        wantedSharp = sharpness
         wanted = level
         exact = exactly
         split = half
@@ -221,7 +228,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
     } }
 
     /** How large the film is drawn. The small window doesn't count: it's no reason to start the decoder again. */
-    fun setScreen(size: Size) { run { if (size != screen) { screen = size; most = Upscaler.LARGE; upscale() } } }
+    fun setScreen(size: Size) { run { if (size != screen) { screen = size; most = Upscaler.LARGE; tooSharp = false; upscale() } } }
 
     /** What is going on, for the panel in the player. */
     fun upscalerState(done: (JSONObject) -> Unit) { run {
@@ -230,17 +237,21 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
             .put("outWidth", number("osd-dimensions/w") - number("osd-dimensions/ml") - number("osd-dimensions/mr"))
             .put("outHeight", number("osd-dimensions/h") - number("osd-dimensions/mt") - number("osd-dimensions/mb"))
             .put("dropped", number("frame-drop-count")).put("steps", if (upscaler == Upscaler.OFF) "" else passes())
+            .put("sharp", if (sharp > 0 && steps(listOf("sharpening"))?.isNotEmpty() == true) sharp else 0)
         done(out)
     } }
 
     /** Gives the film the shader that fits it, and with it a decoder that copies its frames: the network needs the brightness plane. On the worker only. */
     private fun upscale() {
         fun number(name: String) = mpv.getPropertyString("current-tracks/video/$name")?.toIntOrNull() ?: 0
-        val now = Upscaler.pick(minOf(wanted, most), Size(number("demux-w"), number("demux-h")), screen, exact)
-        val file = shaderFile(now)
+        val film = Size(number("demux-w"), number("demux-h"))
+        val now = Upscaler.pick(minOf(wanted, most), film, screen, exact)
+        val sharper = if (tooSharp) 0 else Upscaler.sharpness(wantedSharp, film, screen, exact)
+        val file = listOf(shaderFile(now), sharpenFile(sharper, now == Upscaler.OFF)).filter { it.isNotEmpty() }.joinToString(":")
         if (now == upscaler && file == shader) return
         val before = upscaler
         upscaler = now
+        sharp = sharper
         shader = file
         slow.reset()
         sinceStart = 0
@@ -250,27 +261,34 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         for (fit in listOf("scale", "dscale")) mpv.setPropertyString("file-local-options/$fit", if (off) "bilinear" else "spline36")
         if (decoder != "no" && off != (before == Upscaler.OFF))
             mpv.setPropertyString("file-local-options/hwdec", if (off) decoder else "mediacodec-copy")
-        if (!off && stillSaid) startWatch()   // it had stopped
+        if (redrawn && stillSaid) startWatch()   // it had stopped
     }
 
     /** Once a second while the film runs: takes something lighter if frames are left out. On the worker only. */
     private fun watchUpscaler() {
-        if (upscaler == Upscaler.OFF) return
+        if (!redrawn) return
         val dropped = mpv.getPropertyString("frame-drop-count")?.toIntOrNull() ?: return
         // the first seconds are rough on any device, and say nothing
-        if (++sinceStart == WARM) AppLog.info("player", "upscaler ${upscaler.id}: ${passes()}, $dropped frames left out so far")
+        if (++sinceStart == WARM) AppLog.info("player", "upscaler $drawing: ${passes()}, $dropped frames left out so far")
         if (sinceStart < WARM || exact) return slow.reset()
         if (!slow.next(dropped)) return
-        most = upscaler.lighter
-        AppLog.warn("player", "upscaler ${upscaler.id} is too slow here (${Build.MANUFACTURER} ${Build.MODEL}): ${most.id} from now on")
+        // the sharpness goes last: it's a small part of the work, and easy to see
+        val before = drawing
+        if (upscaler == Upscaler.OFF) tooSharp = true else most = upscaler.lighter
         upscale()
-        report(JSONObject().put("type", "upscaler").put("now", most.id))
+        AppLog.warn("player", "upscaler $before is too slow here (${Build.MANUFACTURER} ${Build.MODEL}): $drawing from now on")
+        report(JSONObject().put("type", "upscaler").put("now", upscaler.id).put("sharpnessOff", tooSharp))
     }
 
-    /** What the shader takes: "14 steps, 4.2 ms a frame". */
+    /** What was done for the last frame, by [names]. */
+    private fun steps(names: List<String>): List<JSONObject>? {
+        val all = try { JSONObject(mpv.getPropertyString("vo-passes") ?: "{}").optJSONArray("fresh") } catch (_: JSONException) { null } ?: return null
+        return (0 until all.length()).map(all::getJSONObject).filter { o -> names.any { it in o.optString("desc") } }
+    }
+
+    /** What the upscaler takes: "14 steps, 4.2 ms a frame". */
     private fun passes(): String {
-        val all = try { JSONObject(mpv.getPropertyString("vo-passes") ?: "{}").optJSONArray("fresh") } catch (_: JSONException) { null } ?: return "no steps known"
-        val ours = (0 until all.length()).map(all::getJSONObject).filter { o -> SHADER_STEPS.any { it in o.optString("desc") } }
+        val ours = steps(SHADER_STEPS) ?: return "no steps known"
         val time = ours.sumOf { it.optDouble("avg", 0.0) } / 1e6   // 0 where the graphics chip doesn't say
         return "${ours.size} step${if (ours.size == 1) "" else "s"}" + if (time > 0) ", ${"%.1f".format(java.util.Locale.ROOT, time)} ms a frame" else ""
     }
@@ -286,10 +304,19 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         } catch (e: IOException) { AppLog.warn("player", "shaders: ${e.message}"); file.path }
     }
 
+    private fun sharpenFile(percent: Int, alone: Boolean): String {
+        if (percent == 0) return ""
+        val file = File(shaders, "sharpen-$percent${if (!split) "" else if (alone) "-half-alone" else "-half"}.glsl")
+        return try {
+            if (!file.exists()) file.writeText(Upscaler.sharpen(File(shaders, Upscaler.SHARPEN).readText(), percent, split, alone))
+            file.path
+        } catch (e: IOException) { AppLog.warn("player", "shaders: ${e.message}"); "" }
+    }
+
     private fun writeShaders(context: Context) {
         shaders.deleteRecursively()   // those of an older version
         shaders.mkdirs()
-        for (name in Upscaler.entries.mapNotNull { it.file }) {
+        for (name in Upscaler.entries.mapNotNull { it.file } + Upscaler.SHARPEN) {
             val text = context.assets.open("shaders/$name").use { it.readBytes() }
             val file = File(shaders, name)
             if (!file.exists() || !file.readBytes().contentEquals(text)) file.writeBytes(text)
@@ -341,7 +368,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
             }
             clockBefore = now
             // the upscaler needs watching for as long as it runs, most of all where the picture stood still
-            if (time != null && !paused && (!stillSaid || upscaler != Upscaler.OFF)) main.postDelayed(clockCheck, 1000)
+            if (time != null && !paused && (!stillSaid || redrawn)) main.postDelayed(clockCheck, 1000)
         }
     } }
 
@@ -350,7 +377,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         watchRound++
         stillFor = 0
         clockBefore = null
-        if (!worker.isShutdown && (!stillSaid || upscaler != Upscaler.OFF)) main.postDelayed(clockCheck, 1000)
+        if (!worker.isShutdown && (!stillSaid || redrawn)) main.postDelayed(clockCheck, 1000)
     } }
 
     /** Where a paused film stands: no more changes come to tell. On the worker only. */
@@ -365,7 +392,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
 
     override fun event(eventId: Int) {
         val type = when (eventId) {
-            MpvEvent.MPV_EVENT_START_FILE -> { hdr = null; described = false; run { upscaler = Upscaler.OFF; shader = "" }; stillSaid = false; ownSeek = false; pageSeek = false; "start" }
+            MpvEvent.MPV_EVENT_START_FILE -> { hdr = null; described = false; run { upscaler = Upscaler.OFF; sharp = 0; shader = "" }; stillSaid = false; ownSeek = false; pageSeek = false; "start" }
             MpvEvent.MPV_EVENT_FILE_LOADED -> { twoLayers(); run { upscale() }; "loaded" }
             MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> { pageSeek = false; if (paused) run { reportTime() }; trimPadding(); describe(); startWatch(); "restart" }
             else -> return

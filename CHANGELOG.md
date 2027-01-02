@@ -2,6 +2,17 @@
 
 All notable changes to this project are listed here. Versions follow [SemVer](https://semver.org); the release notes on GitHub carry the details.
 
+## 0.3.7-upscaler.6 (2027-01-02)
+
+Added:
+
+- Sharpness in the upscaler's panel: Low, Medium or High. It's off until you choose it, and also works on films that aren't upscaled.
+- Compare shows the sharpness as well.
+
+Fixed:
+
+- Compare made both halves a little softer on films of some sizes.
+
 ## 0.3.7-upscaler.5 (2027-01-01)
 
 Added:

@@ -40,9 +40,31 @@ enum class Upscaler(val file: String?) {
             }
         }
 
+        const val SHARPEN = "sharpen.glsl"
+
+        /**
+         * How much of the sharpness that is [wanted], in percent, a [film] gets on a [screen]. None if it's larger than the screen: made
+         * smaller, it's as sharp as it gets, and this would be the most work of all.
+         */
+        fun sharpness(wanted: Int, film: Size, screen: Size, exact: Boolean = false): Int {
+            if (wanted <= 0 || film.width <= 0 || film.height <= 0 || screen.width <= 0 || screen.height <= 0) return 0
+            val long = max(screen.width, screen.height).toDouble()
+            val short = min(screen.width, screen.height).toDouble()
+            return if (!exact && min(long / film.width, short / film.height) < 0.9) 0 else min(wanted, 100)
+        }
+
+        /** The sharpening shader's [text] for so many [percent]. [half]: only the right half, and [alone]: no upscaler has put the halves side by side. */
+        fun sharpen(text: String, percent: Int, half: Boolean, alone: Boolean): String {
+            fun fill(name: String, was: String, value: String, to: String): String {
+                check(Regex("(?m)^#define $name $was$").findAll(to).count() == 1) { "the shader has no $name" }
+                return to.replace("#define $name $was", "#define $name $value")
+            }
+            return fill("COMPARE", "0", if (!half) "0" else if (alone) "2" else "1", fill("STRENGTH", "0.0", "${percent / 100}.${"%02d".format(java.util.Locale.ROOT, percent % 100)}", text))
+        }
+
         /**
          * A shader's [text] for comparing: both halves of the screen show the middle of the film, the left one as it was, with a line between
-         * them. The colours are a picture of their own, which moves along.
+         * them. The colours are a picture of their own, half as large, which moves along: in whole points of both.
          */
         fun split(text: String): String {
             val last = Regex("""(?m)^//!DESC aggregation\n//!BIND SUBCONV1\nvec4 hook\(\)\n\{\nvec2 fcoord = fract\(SUBCONV1_pos \* SUBCONV1_size\);\nvec2 base = SUBCONV1_pos """)
@@ -53,7 +75,8 @@ enum class Upscaler(val file: String?) {
                 |vec4 hook()
                 |{
                 |float x = SUBCONV1_pos.x;
-                |vec2 moved = vec2(x < 0.5 ? x + 0.25 : x - 0.25, SUBCONV1_pos.y);
+                |float quarter = floor(SUBCONV1_size.x / 8.0) * 2.0 * SUBCONV1_pt.x;
+                |vec2 moved = vec2(x < 0.5 ? x + quarter : x - quarter, SUBCONV1_pos.y);
                 |if (abs(x - 0.5) < 0.0008) return vec4(0.9, 0.0, 0.0, 1.0);
                 |if (x < 0.5) return vec4(LUMA_tex(moved).x, 0.0, 0.0, 1.0);
                 |vec2 fcoord = fract(moved * SUBCONV1_size);
@@ -64,7 +87,8 @@ enum class Upscaler(val file: String?) {
                 |//!BIND CHROMA
                 |vec4 hook()
                 |{
-                |return CHROMA_tex(vec2(CHROMA_pos.x < 0.5 ? CHROMA_pos.x + 0.25 : CHROMA_pos.x - 0.25, CHROMA_pos.y));
+                |float quarter = floor(CHROMA_size.x / 4.0) * CHROMA_pt.x;
+                |return CHROMA_tex(vec2(CHROMA_pos.x < 0.5 ? CHROMA_pos.x + quarter : CHROMA_pos.x - quarter, CHROMA_pos.y));
                 |}
                 |""".trimMargin()
         }

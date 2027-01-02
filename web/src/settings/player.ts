@@ -1,7 +1,7 @@
 import { createSelectOption, createToggleOption } from "@enhanced/components/ui-controls/uiControls";
 import { isChapterMarkersEnabled, setChapterMarkersEnabledState } from "@enhanced/preload/ui/player/chapterMarkers";
 import { prefs, setPref, type UpscalerLevel } from "../host/prefs";
-import { LEVELS, TARGETS, YOUTUBE } from "../upscalerText";
+import { LEVELS, SHARPNESS, TARGETS, YOUTUBE } from "../upscalerText";
 import { boot } from "../native";
 
 export function buildPlayerCategoryContent(category: HTMLElement): void {
@@ -25,6 +25,11 @@ export function buildPlayerCategoryContent(category: HTMLElement): void {
         id: "android-upscaler", label: "Upscaler", value: prefs.upscaler,
         description: "Redraws videos that are smaller than the screen. Large needs a fast device. All of this is also behind a button in the player.",
         options: LEVELS, onChange: (v: string) => setPref("upscaler", v as UpscalerLevel),
+    }).row);
+    category.appendChild(createSelectOption({
+        id: "android-sharpness", label: "Sharpness", value: String(prefs.sharpness),
+        description: "Makes edges stand out, also in videos that aren't upscaled. Medium comes closest to the original film, High goes past it.",
+        options: SHARPNESS.map((t) => ({ value: String(t.value), label: t.label })), onChange: (v: string) => setPref("sharpness", Number(v)),
     }).row);
     category.appendChild(createSelectOption({
         id: "android-upscale-to", label: "Upscale to", value: String(prefs.upscaleTo),

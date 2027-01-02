@@ -5,7 +5,7 @@ import { boot, call, on } from "./native";
 import { onDraw } from "./page";
 import { inPlayer, playerBox } from "./player";
 import { onPrefs, prefs, session, setCompare, setPref, type PlayerPrefs } from "./host/prefs";
-import { COMPARE, LEVELS, LIMITS, TARGETS, YOUTUBE, explain, labelOf, type Choice, type Now } from "./upscalerText";
+import { COMPARE, LEVELS, LIMITS, SHARPNESS, TARGETS, YOUTUBE, doneTo, explain, labelOf, type Choice, type Now } from "./upscalerText";
 import { explainYoutube, youtubeFrame, youtubeSends } from "./youtube";
 
 const ID = "enhanced-upscaler";
@@ -39,7 +39,7 @@ function choices<T>(label: string, key: string, all: Array<Choice<T>>, now: () =
     out.append(name, list);
     return out;
 }
-const row = <K extends "upscaler" | "upscaleTo" | "upscalerExact" | "youtubeQuality">(label: string, key: K, all: Array<Choice<PlayerPrefs[K]>>, idle?: () => boolean) =>
+const row = <K extends "upscaler" | "upscaleTo" | "upscalerExact" | "sharpness" | "youtubeQuality">(label: string, key: K, all: Array<Choice<PlayerPrefs[K]>>, idle?: () => boolean) =>
     choices(label, key, all, () => prefs[key], (value) => setPref(key, value), idle);
 
 function closePanel() {
@@ -55,7 +55,7 @@ function openPanel() {
     const made = panel = document.createElement("div");
     made.className = "enhanced-upscaler-menu-layer";
     const title = document.createElement("h3"), now = document.createElement("p"), close = document.createElement("button");
-    const youtube = !!youtubeFrame(), off = () => prefs.upscaler === "off";
+    const youtube = !!youtubeFrame(), off = () => prefs.upscaler === "off", nothing = () => off() && !prefs.sharpness;
     title.textContent = youtube ? "YouTube quality" : "Upscaler";
     now.style.whiteSpace = "pre-line";
     close.type = "button";
@@ -64,8 +64,8 @@ function openPanel() {
     close.innerHTML = CLOSE;
     close.addEventListener("click", closePanel);
     made.append(title, now, ...youtube ? [row("Ask YouTube for", "youtubeQuality", YOUTUBE)] : [
-        row("Method", "upscaler", LEVELS), row("Upscale to", "upscaleTo", TARGETS, off), row("Automatic limits", "upscalerExact", LIMITS, off),
-        choices("Compare", "compare", COMPARE, () => session.compare, (value) => { setCompare(value); if (value) closePanel(); }, off),
+        row("Method", "upscaler", LEVELS), row("Sharpness", "sharpness", SHARPNESS), row("Upscale to", "upscaleTo", TARGETS, off), row("Automatic limits", "upscalerExact", LIMITS, nothing),
+        choices("Compare", "compare", COMPARE, () => session.compare, (value) => { setCompare(value); if (value) closePanel(); }, nothing),
     ], close);
     // a press in here isn't one on the film
     for (const type of ["click", "dblclick", "mousedown", "mouseup", "touchstart", "touchend", "pointerdown", "pointerup", "contextmenu"]) made.addEventListener(type, (e) => e.stopPropagation());
@@ -90,22 +90,22 @@ function drawHalves() {
     if (!box) return;
     const made = halves = document.createElement("div");
     made.className = "enhanced-compare";
-    const [left, right] = ["Without", labelOf(prefs.upscaler)].map((text) => { const s = document.createElement("span"); s.textContent = text; made.append(s); return s; });
+    const [left, right] = ["Without", "With"].map((text) => { const s = document.createElement("span"); s.textContent = text; made.append(s); return s; });
     box.append(made);
     const ask = () => void call<Now>("mpv.upscaler.state").then((s) => {
-        const on = s.now !== "off";
-        left.textContent = on ? "Without" : "Nothing is upscaled here";
-        right.textContent = on ? labelOf(s.now) : "So there is nothing to compare";
+        const done = doneTo(s);
+        left.textContent = done ? "Without" : "Nothing is changed here";
+        right.textContent = done ?? "So there is nothing to compare";
     }, () => {});
     ask();
     looking = setInterval(() => made.isConnected ? ask() : clearInterval(looking), 1500);
 }
 
 function draw(button: HTMLElement) {
-    const youtube = !!youtubeFrame(), title = youtube ? "YouTube quality" : `Upscaler: ${labelOf(prefs.upscaler)}`;
+    const youtube = !!youtubeFrame(), title = youtube ? "YouTube quality" : `Upscaler: ${doneTo({ now: prefs.upscaler, sharp: prefs.sharpness }) ?? "Off"}`;
     if (button.title === title) return;
     button.title = title;
-    button.style.opacity = !youtube && prefs.upscaler === "off" ? "0.45" : "";
+    button.style.opacity = !youtube && prefs.upscaler === "off" && !prefs.sharpness ? "0.45" : "";
 }
 
 function addButton() {
@@ -138,6 +138,7 @@ export function setupUpscaler() {
         if (panel && !panel.contains(to) && !document.getElementById(ID)?.contains(to)) closePanel();
     }, true);
     // the device couldn't keep up, so the app took a lighter one until the choice changes
-    on("mpv", (d: { type: string; now: string }) => d.type === "upscaler" && toast(d.now === "off"
+    on("mpv", (d: { type: string; now: string; sharpnessOff: boolean }) => d.type === "upscaler" && toast(d.sharpnessOff
+        ? "Sharpness turned off: this is too heavy for the device. Automatic limits are in the upscaler's panel" : d.now === "off"
         ? "Turned off: this is too heavy for the device. Automatic limits are in the upscaler's panel" : `Changed to ${labelOf(d.now)}: this is too heavy for the device`));
 }

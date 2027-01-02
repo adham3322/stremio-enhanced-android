@@ -10,7 +10,9 @@
 >
 > It also has an **addon updater**: a button on the Addons page that updates every installed addon at once.
 >
-> The button in the player opens its panel: the method, the size to draw at (up to 4K), the automatic limits, and **Compare**, which shows the middle of the film twice, without the upscaler and with it. The same is in Settings, Player. It does nothing for films that are already about as large as what the screen shows: a 1080p film on a 1080p screen has nothing to gain. Many TV boxes show apps in 1080p even on a 4K TV.
+> **Sharpness** is a setting of its own: off, low, medium or high, with or without the upscaler. Against real films that were made small and compressed, medium brings edges back to about where they were, and high goes past that.
+>
+> The button in the player opens its panel: the method, the sharpness, the size to draw at (up to 4K), the automatic limits, and **Compare**, which shows the middle of the film twice, without the upscaler and with it. The same is in Settings, Player. It does nothing for films that are already about as large as what the screen shows: a 1080p film on a 1080p screen has nothing to gain. Many TV boxes show apps in 1080p even on a 4K TV.
 >
 > For **YouTube** titles the same button opens the quality instead. They play in YouTube's own player, which the upscaler can't reach. YouTube decides the quality by the size of its player and the connection, so a choice makes the player that large, and the panel says what YouTube really sends.
 

@@ -224,7 +224,7 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
                 target = a.optInt(1, 0)
                 exact = a.optBoolean(2, false)
                 fitFilm()
-                player.setUpscaler(level, exact, a.optBoolean(3, false))
+                player.setUpscaler(level, exact, a.optBoolean(3, false), a.optInt(4, 0).coerceIn(0, 100))
             }
             "mpv.upscaler.state" -> {
                 val now = lines(screen().mode); val most = screen().supportedModes.maxOfOrNull(::lines) ?: now

@@ -5,12 +5,13 @@ const FILE = ROOT + "player-settings.json";
 export type UpscalerLevel = "off" | "small" | "large";
 export interface PlayerPrefs {
     chapterMarkers: boolean; aspectRatio: string; decoder: "auto" | "software"; landscape: boolean; pip: boolean; background: boolean;
-    upscaler: UpscalerLevel; upscaleTo: number; upscalerExact: boolean; youtubeQuality: number; addonUpdates: boolean; addonsCheckedAt: number;
+    upscaler: UpscalerLevel; upscaleTo: number; upscalerExact: boolean; sharpness: number; youtubeQuality: number; addonUpdates: boolean; addonsCheckedAt: number;
 }
 const DEFAULTS: PlayerPrefs = {
     chapterMarkers: true, aspectRatio: "default", decoder: "auto", landscape: true, pip: true, background: false,
     addonUpdates: false, addonsCheckedAt: 0,
     upscaler: "small", upscaleTo: 0, upscalerExact: false,   // 0: as the screen
+    sharpness: 0,        // in percent
     youtubeQuality: 0,   // in lines. 0: as YouTube likes
 };
 

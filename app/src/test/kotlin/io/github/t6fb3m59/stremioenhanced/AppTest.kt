@@ -234,6 +234,24 @@ class AppTest {
         for (same in listOf(0, 1080, 2160)) assertEquals(same, Upscaler.lines(same, 2160, exact = false))
     }
 
+    @Test fun sharpnessFitsTheFilm() {
+        val tv = Size(1920, 1080)
+        fun of(width: Int, height: Int, exact: Boolean = false) = Upscaler.sharpness(60, Size(width, height), tv, exact)
+        assertEquals("small", 60, of(1280, 720))
+        assertEquals("as large as the screen", 60, of(1920, 1080))
+        assertEquals("a wide film of that size", 60, of(1920, 800))
+        assertEquals("made smaller anyway", 0, of(3840, 2160))
+        assertEquals("the limits are off", 60, of(3840, 2160, exact = true))
+        assertEquals("unknown", 0, of(0, 0))
+        assertEquals("the phone is held upright", 60, Upscaler.sharpness(60, Size(1920, 1080), Size(1440, 3120)))
+        assertEquals(0, Upscaler.sharpness(0, Size(1280, 720), tv))
+        val text = File("src/main/assets/shaders/${Upscaler.SHARPEN}").readText()
+        fun made(percent: Int, half: Boolean, alone: Boolean) = Upscaler.sharpen(text, percent, half, alone).lines().filter { it.startsWith("#define") }
+        assertEquals(listOf("#define STRENGTH 0.30", "#define COMPARE 0"), made(30, half = false, alone = true))
+        assertEquals(listOf("#define STRENGTH 1.00", "#define COMPARE 1"), made(100, half = true, alone = false))
+        assertEquals(listOf("#define STRENGTH 0.05", "#define COMPARE 2"), made(5, half = true, alone = true))
+    }
+
     @Test fun halfTheFilmCanStayAsItWas() {
         for (file in Upscaler.entries.mapNotNull { it.file }) {
             val text = File("src/main/assets/shaders/$file").readText()
