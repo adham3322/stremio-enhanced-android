@@ -3,6 +3,7 @@
 import { boot, call, on } from "../native";
 import { log } from "../log";
 import { prefs, setPref } from "./prefs";
+import { tidy } from "../subtitleList";
 
 const patched = new WeakSet<object>();
 
@@ -12,6 +13,7 @@ export function keepServerAddress(core: any): any {
     const getState = core.getState;
     core.getState = async (model: string) => {
         const state = await getState.call(core, model);
+        if (model === "player") return tidy(state);
         const address = state?.selected?.transportUrl;
         if (model !== "streaming_server" || !address) return state;
         // our own server says it's at the phone's network address, but answers only on this device

@@ -35,8 +35,17 @@ const WORD = Buffer.from([0xd3, 0xd8, 0xd1]);   // سطر
 const file = (speed, shift, word = WORD) => Buffer.concat(lines.flatMap(([a, b], i) => [Buffer.from(`${i + 1}\r\n${clock((a - shift) / speed)} --> ${clock((b - shift) / speed)}\r\n`), word, Buffer.from(` ${i + 1}\r\n\r\n`)]));
 const SUBTITLES = { "late.srt": file(1, 7.3), "pal.srt": file(25 / 23.976, 0), "right.srt": file(1, 0), "english.srt": file(1, 0, Buffer.from("line")),
     "message.srt": Buffer.from("1\r\n00:00:00,000 --> 02:30:00,000\r\nNo subtitles available\r\n") };
+// as an addon names them: the release is in the first line
+SUBTITLES["named.srt"] = Buffer.concat([Buffer.from("0\r\n00:00:00,000 --> 00:00:01,000\r\n• SubDL Subtitles v1.2.3 •\r\nDetour.1945.WEB-DL.x264\r\nSomeone\r\n\r\n"), file(1, 0, Buffer.from("سطر"))]);
+SUBTITLES["empty.srt"] = Buffer.from("");
+const ADDON = { id: "test.subtitles", version: "1.0.0", name: "Test subtitles", description: "", resources: ["subtitles"], types: ["movie"], idPrefixes: ["x-"], catalogs: [] };
+const LISTS = { "x-some": [["message.srt", "ara"], ["broken.srt", "ara"], ["empty.srt", "ara"], ["named.srt", "ara"], ["message.srt?2", "ara"]], "x-none": [["message.srt?3", "ara"], ["broken.srt?3", "ara"], ["english.srt", "eng"]] };
 const asked = [];
 createServer((q, r) => {
+    const json = (body) => { r.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); r.end(JSON.stringify(body)); };
+    if (q.url === "/manifest.json") return json(ADDON);
+    const title = /^\/subtitles\/movie\/(x-\w+)/.exec(q.url)?.[1];
+    if (title) return json({ subtitles: (LISTS[title] ?? []).map(([file, lang]) => ({ id: file, url: `${HERE}/${file}`, lang })) });
     const name = q.url.slice(1).split("?")[0];
     if (SUBTITLES[name]) { asked.push(name); r.writeHead(200, { "content-type": "application/x-subrip", "access-control-allow-origin": "*" }); return r.end(SUBTITLES[name]); }
     if (name.endsWith(".srt")) { asked.push(name); r.writeHead(404, { "access-control-allow-origin": "*" }); return r.end("not here"); }
@@ -203,6 +212,32 @@ try {
         await sleep(25000);
         const instead = await inTime(some);
         check(!asked[0].startsWith("right") && instead.right >= 4 && instead.seen.filter((s) => s.startsWith(word)).length >= 4, `${links} gives ${instead.seen}; asked for ${asked}; ${/a link without[^\n]*/.exec(said.slice(from))?.[0]}`);
+    }
+
+    // --- what an addon lists: the links without a subtitle aren't in Stremio's menu at all
+    await run(`core.dispatch({ action: "Ctx", args: { action: "InstallAddon", args: { transportUrl: "${HERE}/manifest.json", manifest: ${JSON.stringify(ADDON)}, flags: { official: false, protected: false } } } }), 1`);
+    await sleep(3000);
+    for (const [title, names, word] of [["x-some", ["WEB-DL.x264"], "سطر"], ["x-none", ["English"], "line"]]) {
+        await run("history.back(), 1"); await sleep(3000);
+        from = said.length; asked.length = 0;
+        const stream = encodeURIComponent(deflateSync(JSON.stringify({ url: `${HERE}/film.mkv` })).toString("base64")), nowhere = encodeURIComponent(`${HERE}/manifest.json`);
+        await run(`location.hash=${JSON.stringify(`#/player/${stream}/${nowhere}/${nowhere}/movie/${title}/${title}`)}, 1`);
+        const end = Date.now() + 60000;
+        let toast = "";
+        while (Date.now() < end && !/aren't listed/.test(said.slice(from))) await sleep(300);
+        for (let i = 0; i < 12 && !toast; i++) { toast = await run("(document.body.innerText.match(/The addons list [^\\n]*/) ?? [''])[0]"); await sleep(400); }
+        await sleep(6000);
+        await run("document.querySelector('[class*=\"player-container\"]')?.dispatchEvent(new MouseEvent('mousemove',{bubbles:true})), 1");
+        await run(`for (const type of ["keydown", "keyup"]) document.body.dispatchEvent(new KeyboardEvent(type, { key: "s", code: "KeyS", bubbles: true, cancelable: true })); 1`);
+        await sleep(2500);
+        const menu = JSON.parse(await run("JSON.stringify([...document.querySelectorAll('[class*=\"variant-label\"]')].map((e) => e.innerText.trim()))"));
+        const languages = JSON.parse(await run("JSON.stringify([...document.querySelectorAll('[class*=\"language-label\"]')].map((e) => e.innerText.trim()))"));
+        shot(`menu-${title}`);
+        await run(`for (const type of ["keydown", "keyup"]) document.body.dispatchEvent(new KeyboardEvent(type, { key: "s", code: "KeyS", bubbles: true, cancelable: true })); 1`);
+        check(JSON.stringify(menu) === JSON.stringify(names), `${title}: the menu has ${JSON.stringify(menu)}, in ${languages}; asked for ${asked}; ${/subtitles: \d+ of[^\n]*/.exec(said.slice(from))?.[0]}`);
+        check(!!toast === (title === "x-none"), `${title}: ${toast || "nothing to say"}`);
+        const own = await inTime(some);
+        check(own.right >= 4 && own.seen.filter((s) => s.startsWith(word)).length >= 4, `${title}: the one that's left is shown: ${own.seen}`);
     }
 
     // --- clear speech, on each kind of sound

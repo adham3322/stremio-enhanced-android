@@ -6,7 +6,12 @@ All notable changes to this project are listed here. Versions follow [SemVer](ht
 
 Fixed:
 
-- Some addons list links that hold no subtitle, only a message like "No subtitles available" that stays on screen, or nothing at all. The next one that works takes its place by itself: in the same language, the best match for your film first, and in your second language if there's none.
+- Some addons list links that hold no subtitle, only a message like "No subtitles available" that stays on screen, or nothing at all. They're no longer in Stremio's menu: the app opens every link when the film starts, and lists the ones that work.
+- If all links in your language are empty, it says so and your second language is used.
+
+Added:
+
+- Subtitles in the menu have the name of the release they were made for, where the file says it, and the ones for your film's release come first.
 
 ## 0.3.7-upscaler.7 (2027-01-02)
 

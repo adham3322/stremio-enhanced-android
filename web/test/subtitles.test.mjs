@@ -140,3 +140,74 @@ test("a link without a subtitle gives way to the next one that works", async () 
     assert.equal(await get("gone"), "404 ");
     assert.equal(await (await window.fetch(at("other"))).text(), "{}");
 });
+
+test("links without a subtitle never reach the menu", async () => {
+    const { isMessage, isRefusal, nameIn, shortName } = await load("subtitleFile.ts");
+    const block = (n, text, from = `00:${String(n % 60).padStart(2, "0")}:10,000`) => `${n + 1}\n${from} --> 00:${String(n % 60).padStart(2, "0")}:12,000\n${text}\n`;
+    const many = (n, text) => Array.from({ length: n }, (_, i) => block(i, text(i))).join("\n");
+    const real = (word, name) => block(0, name ? `• SubDL Subtitles v1.2.3 •\n${name}\nSomeone` : `${word} 0`, "00:00:01,000") + "\n" + many(30, (i) => `${word} ${i + 1}`);
+    // the same message all through the film, or a few lines that say there's nothing
+    assert.ok(isMessage(many(40, () => "No subtitles available")) && isMessage(many(5, (i) => i ? `line ${i}` : "No subtitles found for this episode")));
+    assert.ok(!isMessage(many(30, (i) => i === 4 ? "No subtitles available" : `line ${i}`)), "someone may say so in a film");
+    assert.ok(isRefusal(block(0, "Daily limit reached. Try again tomorrow")) && !isRefusal(block(0, "No subtitles available")) && !isRefusal(real("limit")));
+    assert.deepEqual([real("a", "Show.S01E01.BluRay"), real("a"), "1\n00:00:01,000 --> 00:00:02,000\n• SubDL v1 • Show.S01\n", "1\n00:00:01,000 --> 00:00:02,000\n- Hi\n- Ho\n"].map(nameIn), ["Show.S01E01.BluRay", "", "Show.S01", ""]);
+
+    assert.deepEqual(["game.of.thrones.s01.720p.bluray.x264-pahe.in.ar", "Game of Thrones - S01E01 - Winter Is Coming", "Game.of.Thrones.S01E01.BluRay.Arabic", "Blade.Runner.2049.2017.1080p.WEB", "Film (1945) [1080p]", "2012", "Film.2012", "Heat 1x02 HDTV", "مسلسل"].map(shortName),
+        ["720p.bluray.x264-pahe.in.ar", "Winter Is Coming", "BluRay.Arabic", "1080p.WEB", "1080p", "2012", "Film.2012", "HDTV", "مسلسل"]);
+
+    const listeners = {}, asked = [], told = [];
+    Object.assign(globalThis, { location: { href: "https://web.stremio.com/#/player/x", hash: "#/player/x", origin: "https://web.stremio.com" }, addEventListener: (type, fn) => { (listeners[type] ??= []).push(fn); } });
+    const at = (n) => `https://subs.example/KEY/${n}`;
+    const MESSAGE = "1\n00:00:00,000 --> 02:30:00,000\nNo subtitles available\n";
+    const files = { none: MESSAGE, none2: MESSAGE, bluray: real("bluray", "Film.2024.BluRay"), web: real("web", "Film.2024.WEB-DL.GRP"), plain: real("plain"), english: real("line"), limit: block(0, "Daily limit reached. Try again tomorrow") };
+    const state = { subtitles: [], selected: { stream: { behaviorHints: { filename: "Film.2024.1080p.WEB-DL.x264-GRP.mkv" } } } };
+    window.core = { getState: async (m) => m === "ctx" ? { profile: { settings: { subtitlesLanguage: "ara", secondarySubtitlesLanguage: "eng" } } } : state };
+    window.onCoreEvent = (e) => told.push(e.args[0]);
+    let slow = null;
+    window.fetch = async (u) => {
+        const n = (typeof u === "string" ? u : u.url).split("/").pop(); asked.push(n);
+        await slow;
+        return n === "trouble" ? new Response("", { status: 503 }) : files[n] === undefined ? new Response("no", { status: 404 }) : new Response(files[n], { headers: { "content-type": "text/plain" } });
+    };
+    const m = await load("../test/syncForTests.ts");
+    m.setupFetch(); m.setupSubtitleLinks(); m.setupSubtitleList();
+    const one = (n, lang = "ara", more = {}) => ({ id: n, url: at(n), lang, ...more });
+    const menu = () => m.tidy(state).subtitles.map((t) => t.label ?? t.id);
+    const settled = async (ms = 700) => { await new Promise((r) => setTimeout(r, ms)); return menu(); };
+    const go = (hash) => { location.hash = hash; for (const fn of listeners.hashchange) fn(); asked.length = told.length = 0; };
+
+    // nothing is listed before it's known. Then the good ones are, with their names, the film's own release first
+    state.subtitles = [one("none"), one("english", "eng"), one("bluray", "ara", { label: at("bluray") }), one("gone"), one("plain"), one("none2"), one("web"), { id: "own", url: "https://subs5.strem.io/en/1", lang: "eng", label: "official" }];
+    assert.deepEqual(menu(), ["official"]);
+    assert.deepEqual(await settled(), ["WEB-DL.GRP", "BluRay", "english", "plain", "official"]);
+    assert.deepEqual(told, ["player"], "Stremio is told once");
+    assert.deepEqual([...asked].sort(), ["bluray", "english", "gone", "none", "none2", "plain", "web"]);
+    assert.ok(asked.indexOf("english") === asked.length - 1, `Arabic first: ${asked}`);
+    assert.equal(state.subtitles.length, 8, "Stremio's own list stays as it was");
+    // the one that's chosen is there already
+    asked.length = 0;
+    assert.match(await (await window.fetch(at("web"))).text(), /web 30/);
+    assert.deepEqual(asked, []);
+
+    // the next time nothing is asked. Only numbers are kept, since a link can hold a key
+    await new Promise((r) => setTimeout(r, 2000));
+    go("#/player/y"); state.subtitles = [one("none"), one("web"), one("gone")];
+    assert.deepEqual(menu(), ["WEB-DL.GRP"]);
+    assert.deepEqual(asked, []);
+    const kept = m.sent.filter(([, path]) => String(path).includes("subtitle-links")).map((x) => x.join(" ")).join();
+    assert.ok(kept.includes("WEB-DL") && !/KEY|example|https?:/.test(kept), kept);
+
+    // a server in trouble says nothing about a subtitle, and a limit stops the asking
+    go("#/player/z"); state.subtitles = [one("trouble"), one("none")];
+    menu(); assert.deepEqual(await settled(), ["trouble"]);
+    go("#/player/q"); state.subtitles = [one("limit"), ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => one(`new${n}`))];
+    menu(); const after = await settled();
+    assert.ok(!after.includes("limit") && after.includes("new8") && !asked.includes("new8"), `${after} | ${asked}`);
+
+    // another film while it's still looking: that one gets its turn
+    let free; slow = new Promise((r) => { free = r; });
+    go("#/player/a"); state.subtitles = [1, 2, 3, 4, 5, 6].map((n) => one(`old${n}`)); menu(); await settled(50);
+    go("#/player/b"); files.fresh = real("fresh"); state.subtitles = [one("fresh")]; menu(); await settled(50);
+    slow = null; free();
+    assert.deepEqual(await settled(), ["fresh"]);
+});

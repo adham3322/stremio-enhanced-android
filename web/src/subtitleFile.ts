@@ -21,11 +21,30 @@ export function timesOf(text: string): Times {
     return { starts: good.map((x) => x[0]), ends: good.map((x) => x[1]) };
 }
 
-/** Whether it's a message in the place of a subtitle: a line or two, or one that stays for ages. Files with only a film's signs have more. */
+const NOTHING = /\bno (arabic |english )?(subtitles?|results?)\b|subtitles? (is |are |was |were )?(not|un)\s?(available|found)|(subtitles?|episode|file) not (available|found)|لا توجد ترجم|لا يوجد ترجم|غير متوفر/i;
+const REFUSED = /\b(limit|quota|too many|try again|later|expired|upgrade|api.?key|configur\w*|unauthori[sz]ed|forbidden)\b/i;
+const wordsOf = (text: string): string[] => isStyled(text)
+    ? [...text.matchAll(/^Dialogue:(?:[^,\r\n]*,){9}(.*)$/gm)].map((m) => m[1].trim())
+    : text.split(/\r?\n[ \t]*\r?\n/).map((b) => b.split(/-->[^\n]*\n?/)[1]?.trim() ?? "").filter(Boolean);
+
+/** Whether it's a message in the place of a subtitle: a line or two, also over and over, one that stays for ages, or a few that say there's
+ *  none. Files with only a film's signs have more. */
 export function isMessage(text: string): boolean {
     const { starts, ends } = timesOf(text);
-    return starts.length <= 2 || starts.length <= 6 && starts.some((s, i) => ends[i] - s > 300);
+    if (starts.length <= 2 || starts.length <= 6 && starts.some((s, i) => ends[i] - s > 300)) return true;
+    const words = wordsOf(text);
+    return new Set(words).size <= 2 && words.length > 0 || starts.length <= 12 && NOTHING.test(words.join("\n"));
 }
+/** Whether that message is about the addon rather than this subtitle: too many questions, or a wrong key. */
+export const isRefusal = (text: string): boolean => isMessage(text) && REFUSED.test(wordsOf(text).join("\n")) && !NOTHING.test(wordsOf(text).join("\n"));
+
+/** The release a file was made for, where the addon put it in the first line: "• SubDL Subtitles v1.2.3 •", and below it the name. */
+export const nameIn = (text: string): string =>
+    (/^[ \t]*•[^\n•]*•\s*([^\r\n]+)/m.exec(text.slice(0, 600))?.[1] ?? "").replace(/<[^>]*>|\{[^}]*\}/g, "").trim().slice(0, 120);
+
+/** What tells it from the others: the menu is narrow, and they all begin with the title and the episode or the year. */
+export const shortName = (name: string): string =>
+    /^.*(?:\bs\d{1,2}[ ._-]*e\d{1,3}|\bs\d{1,2}|\b\d{1,2}x\d{2}|\b(?:19|20)\d\d)(?![a-z0-9])[\s._()[\]-]*(?=[a-z0-9])(.{3,})$/i.exec(name)?.[1].replace(/[()[\]\s]+/g, " ").trim() ?? name;
 
 /** The file with every time at [speed] times what it was, plus [shift] seconds. */
 export function retime(text: string, speed: number, shift: number): string {

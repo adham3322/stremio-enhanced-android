@@ -17,6 +17,13 @@ let mend: Mend | null = null;
 /** Lets [fn] give the page something better than what came, or than nothing. It gets a way to fetch other things, and says null to leave it. */
 export const mendWith = (fn: Mend) => { mend = fn; };
 
+let ready: ((url: string) => Response | null) | null = null;
+/** Lets [fn] answer before anything is asked, with what it has already. */
+export const answerFirst = (fn: (url: string) => Response | null) => { ready = fn; };
+let askQuietly: ((url: string) => Promise<Response>) | null = null;
+/** Like the page's fetch, without anyone hearing of it. */
+export const fetchQuietly = (url: string): Promise<Response> => askQuietly ? askQuietly(url) : pageFetch(url);
+
 async function appFetch(req: Request): Promise<Response> {
     req.signal.throwIfAborted();
     const id = ++nextId;
@@ -52,12 +59,14 @@ export function setupFetch() {
             return res;
         }
     };
+    askQuietly = (url) => ask(url);
     window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = new URL(input instanceof Request ? input.url : input, location.href).href;
         const reads = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase() === "GET";
-        let res: Response | null = null, problem: any;
-        try { res = await ask(input, init); } catch (e) { problem = e; }
-        if (mend && reads && problem?.name !== "AbortError") try { res = await mend(url, res, (u) => ask(u)) ?? res; } catch { /* then as it came */ }
+        let res: Response | null = reads && ready?.(url) || null, problem: any;
+        const had = !!res;
+        if (!res) try { res = await ask(input, init); } catch (e) { problem = e; }
+        if (mend && !had && reads && problem?.name !== "AbortError") try { res = await mend(url, res, (u) => ask(u)) ?? res; } catch { /* then as it came */ }
         if (!res) throw problem;
         for (const fn of hooks) try {
             await Promise.race([fn(url, res), new Promise((r) => setTimeout(r, 1500))]);

@@ -21,7 +21,7 @@ export const languageName = (code: string) => { try { return new Intl.DisplayNam
 const plain = (code: unknown) => languageName(String(code ?? "")).replace(/\s*\(.*/, "").toLowerCase();
 export const sameLanguage = (a: unknown, b: unknown) => !!a && plain(a) === plain(b);
 
-const within = <T>(p: Promise<T>, ms: number): Promise<T | null> => Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), ms))]);
+export const within = <T>(p: Promise<T>, ms: number): Promise<T | null> => Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), ms))]);
 const words = (s: string) => new Set(s.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1));
 /** The ones made for a release like this film's come first. Otherwise as the addons have them. */
 export function byLikeness(tracks: any[], stream: any): any[] {
@@ -33,7 +33,7 @@ export function byLikeness(tracks: any[], stream: any): any[] {
 let dead = new Set<string>();   // links without a subtitle, in this film
 let mended = new Map<string, { text: string; language: string }>();   // Stremio asks twice at the start
 const say = (text: string) => Helpers.createToast("enhanced-subtitles", "Subtitles", text, "info", 5000);
-const answer = (m: { text: string; language: string }) => new Response(m.text, { headers: { "content-type": "text/plain; charset=utf-8", [LANGUAGE]: m.language } });
+export const answer = (m: { text: string; language: string }) => new Response(m.text, { headers: { "content-type": "text/plain; charset=utf-8", [LANGUAGE]: m.language } });
 
 async function mend(url: string, res: Response | null, get: (url: string) => Promise<Response>): Promise<Response | null> {
     if (!inPlayer() || res?.ok && OTHER_THINGS.test(res.headers.get("content-type") ?? "")) return null;
