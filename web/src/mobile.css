@@ -187,7 +187,7 @@ html.enhanced-server-away [class*="warning-container"]:has([class*="warning-stat
     .enhanced-row > div { display: flex; gap: 0.4rem; }
     .enhanced-row > .enhanced-thirds { display: grid; grid-template-columns: repeat(3, 1fr); }
     button {
-        flex: 1; height: 2.9rem; padding: 0 0.4rem; border: 2px solid transparent; border-radius: 0.7rem; background-color: rgba(255, 255, 255, 0.1);
+        flex: 1 1 auto; height: 2.9rem; padding: 0 0.6rem; border: 2px solid transparent; border-radius: 0.7rem; background-color: rgba(255, 255, 255, 0.1);
         color: inherit; font: inherit; font-size: 0.95rem; white-space: nowrap; cursor: pointer;
         &.selected { background-color: var(--secondary-accent-color, #7b5bf5); font-weight: 700; }
         &:focus { outline: none; border-color: #fff; }

@@ -32,6 +32,7 @@ object SubtitleMatch {
     private val SPEEDS = doubleArrayOf(1.0, 25 / 23.976, 23.976 / 25)
     private const val OTHER_SPEED = 0.03f   // has to be this much better
     private const val FAR = 0.0005f   // and this much for every second away
+    private const val EARLY = 0.1   // seconds: lines stay on screen after the last word, which pulls the best fit forward by this much
 
     /** The best place for [lines] near [near], give or take [reach] seconds. [voice]: how likely someone talks, [GRID] times a second from [from] in the film. */
     fun find(voice: FloatArray, from: Double, lines: Lines, near: Timing? = null, reach: Int = 90): Timing? {
@@ -57,7 +58,7 @@ object SubtitleMatch {
             }
             val best = score.indices.maxBy { score[it] }
             val next = score.indices.maxOf { if (abs(it - best) > 2 * GRID) score[it] else Float.NEGATIVE_INFINITY }
-            Timing(speed, at + reach - best.toDouble() / GRID, score[best], score[best] - next)
+            Timing(speed, at + reach - best.toDouble() / GRID + EARLY, score[best], score[best] - next)
         }.sortedByDescending { it.score }
         val best = found[0]
         // another speed that puts the same lines here isn't another answer
