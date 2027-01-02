@@ -288,7 +288,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
 
     /** What the upscaler takes: "14 steps, 4.2 ms a frame". */
     private fun passes(): String {
-        val ours = steps(SHADER_STEPS) ?: return "no steps known"
+        val ours = steps(SHADER_STEPS)?.filter { o -> OTHER_STEPS.none { it in o.optString("desc") } } ?: return "no steps known"
         val time = ours.sumOf { it.optDouble("avg", 0.0) } / 1e6   // 0 where the graphics chip doesn't say
         return "${ours.size} step${if (ours.size == 1) "" else "s"}" + if (time > 0) ", ${"%.1f".format(java.util.Locale.ROOT, time)} ms a frame" else ""
     }
@@ -467,6 +467,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         private const val OLD_SOUND = "audiotrack,opensles"
         private const val STILL = 0.05   // seconds
         private const val WARM = 4   // seconds
+        private val OTHER_STEPS = listOf("sharpening", "comparing")
         private val SHADER_STEPS = listOf("user shader", "user hook", "feature map", "mapping", "sub-band", "aggregation")
         private val BUFFER_SIZE = Regex("""Texture dimensions changed to (\d+)x(\d+)""")
     }
