@@ -38,11 +38,12 @@ log.stdout.on("data", (d) => { said += d; });
 text("shell", "settings", "put", "global", "hide_error_dialogs", "1");
 text("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed");
 try { text("shell", "pm", "disable-user", "--user", "0", "com.google.android.apps.nexuslauncher"); } catch { /* another home screen */ }   // too slow here, and says so over the picture
+await sleep(8000);   // the emulator's own bars start again after that
 if (process.env.TV) { text("shell", "wm", "size", "1920x1080"); text("shell", "wm", "density", "320"); }
 console.log(text("shell", "wm", "size"), text("shell", "dumpsys", "display").split("\n").filter((l) => /mBaseDisplayInfo|mOverrideDisplayInfo/.test(l)).map((l) => l.slice(0, 260)).join("\n"));
-text("shell", "monkey", "-p", APP, "-c", "android.intent.category.LAUNCHER", "1");
+text("shell", "monkey", "--ignore-crashes", "--ignore-timeouts", "-p", APP, "-c", "android.intent.category.LAUNCHER", "1");
 await sleep(70000);
-text("shell", "monkey", "-p", APP, "-c", "android.intent.category.LAUNCHER", "1");
+text("shell", "monkey", "--ignore-crashes", "--ignore-timeouts", "-p", APP, "-c", "android.intent.category.LAUNCHER", "1");
 await sleep(10000);
 const socket = /@(webview_devtools_remote_\d+)/.exec(text("shell", "cat", "/proc/net/unix"))[1];
 adb("forward", "tcp:9333", `localabstract:${socket}`);

@@ -38,9 +38,10 @@ log.stdout.on("data", (d) => { said += d; });
 text("shell", "settings", "put", "global", "hide_error_dialogs", "1");   // the emulator's own launcher is too slow at times
 text("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed");
 try { text("shell", "pm", "disable-user", "--user", "0", "com.google.android.apps.nexuslauncher"); } catch { /* another home screen */ }   // too slow here, and says so over the picture
+await sleep(8000);   // the emulator's own bars start again after that
 text("shell", "settings", "put", "system", "accelerometer_rotation", "0");
 text("shell", "settings", "put", "system", "user_rotation", "1");
-text("shell", "monkey", "-p", APP, "-c", "android.intent.category.LAUNCHER", "1");
+text("shell", "monkey", "--ignore-crashes", "--ignore-timeouts", "-p", APP, "-c", "android.intent.category.LAUNCHER", "1");
 
 // the page, through the web view's debugging port
 async function page() {

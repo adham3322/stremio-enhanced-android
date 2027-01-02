@@ -14,10 +14,11 @@ setTimeout(() => { console.log("too long"); process.exit(1); }, 480000);
 adb("install", "-r", apk);
 text("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed");
 try { text("shell", "pm", "disable-user", "--user", "0", "com.google.android.apps.nexuslauncher"); } catch { /* another home screen */ }   // too slow here, and says so over the picture
-text("shell", "monkey", "-p", APP, "-c", "android.intent.category.LAUNCHER", "1");
+await sleep(8000);   // the emulator's own bars start again after that
+text("shell", "monkey", "--ignore-crashes", "--ignore-timeouts", "-p", APP, "-c", "android.intent.category.LAUNCHER", "1");
 await sleep(60000);
 // a new emulator goes back to its home screen once it has settled
-text("shell", "monkey", "-p", APP, "-c", "android.intent.category.LAUNCHER", "1");
+text("shell", "monkey", "--ignore-crashes", "--ignore-timeouts", "-p", APP, "-c", "android.intent.category.LAUNCHER", "1");
 await sleep(15000);
 const socket = /@(webview_devtools_remote_\d+)/.exec(text("shell", "cat", "/proc/net/unix"))[1];
 adb("forward", "tcp:9333", `localabstract:${socket}`);

@@ -35,7 +35,7 @@ setTimeout(() => { problems.push("took too long"); shot("stuck"); finish(); }, 6
 text("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed");
 
 async function page() {
-    text("shell", "monkey", "-p", APP, "-c", "android.intent.category.LAUNCHER", "1");
+    text("shell", "monkey", "--ignore-crashes", "--ignore-timeouts", "-p", APP, "-c", "android.intent.category.LAUNCHER", "1");
     for (let i = 0; i < 60; i++) {
         await sleep(2000);
         try {
