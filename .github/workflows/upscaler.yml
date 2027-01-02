@@ -71,11 +71,16 @@ jobs:
           fi
       - name: Unit tests, lint and signed APKs
         run: SIGNING_PROPERTIES="$RUNNER_TEMP/signing.properties" ANDROID_NDK_ROOT="$ANDROID_NDK_LATEST_HOME" scripts/release.sh "$VERSION"
-      - name: The filters are in there
+      - name: The filters are in there, and fit the player's other libraries
         run: |
           for abi in arm64-v8a armeabi-v7a x86_64; do
-            unzip -p dist/*-"$abi".apk "lib/$abi/libavfilter.so" | strings -n 3 | grep -qx dialoguenhance || { echo "::error::$abi has libmpv's own libavfilter"; exit 1; }
-          done
+            rm -rf libs && unzip -q dist/*-"$abi".apk "lib/$abi/libav*.so" "lib/$abi/libsw*.so" -d libs && cd "libs/lib/$abi"
+            strings -n 3 libavfilter.so | grep -qx dialoguenhance || { echo "::error::$abi has libmpv's own libavfilter"; exit 1; }
+            names() { readelf -Ws --dyn-syms "$@" | awk -v undefined="$U" 'NF >= 8 && ($7 == "UND") == undefined { sub(/@.*/, "", $8); print $8 }' | sort -u; }
+            missing=$(comm -23 <(U=1 names libavfilter.so | grep -E "^(av|sw)") <(U=0 names libavutil.so libswresample.so libswscale.so))
+            [ -z "$missing" ] || { echo "::error::$abi: made for another FFmpeg, $missing"; exit 1; }
+            cd - > /dev/null; echo "$abi fits"
+          done; rm -rf libs
       - name: Who signed them
         run: for f in dist/*.apk; do echo "$f"; "$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner" verify --print-certs "$f" | grep -E "certificate (DN|SHA-256)"; done
       - name: A test build for the emulator

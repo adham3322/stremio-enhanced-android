@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${ANDROID_NDK_ROOT:?where the Android NDK is}"
-TAG=n9.1 COMMIT=74e4393595cf2b5857f0da925c4e0dd74ea306e5   # the version in libmpv (gradle/libs.versions.toml): change them together
+TAG=n9.0.2 COMMIT=946fcce07b6dcd0331c8cc609192aeff5e1924f8   # v_ffmpeg of the libmpv in gradle/libs.versions.toml: change them together
 FILTERS=abuffer,abuffersink,acompressor,adelay,aformat,alimiter,amerge,amix,anull,aresample,arnndn,asetpts,asplit,buffer,buffersink,dialoguenhance,format,null,pan,scale
 out=$PWD/app/build/avfilter src=$PWD/app/build/ffmpeg
 tools=$(echo "$ANDROID_NDK_ROOT"/toolchains/llvm/prebuilt/*/bin)
