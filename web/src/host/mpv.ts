@@ -4,6 +4,7 @@ import { isAllowedMpvReadProperty, validateMpvCommand, validateMpvSetProperty } 
 import { boot, on, tell } from "../native";
 import { ipcMain, sendToPage } from "../shims/electron";
 import { onPrefs, prefs, setPref, session } from "./prefs";
+import { filmLoads } from "./loading";
 import { Resume } from "./resume";
 import { Loads, parseValue } from "./values";
 import { log } from "../log";
@@ -44,6 +45,7 @@ function command(name: unknown, args: unknown[]) {
         sendToPage(MPV.CHAPTERS_UPDATED, []);
         setPlaying(v.name === "loadfile");
         emit("mpv-event-video-ready", { loadId, ready: false });
+        if (v.name === "loadfile") filmLoads();
     }
     tell("mpv.command", [v.name, ...v.args]);
 }

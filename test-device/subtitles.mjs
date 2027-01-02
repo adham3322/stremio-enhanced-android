@@ -133,12 +133,12 @@ try {
     const some = [1, 3, 5, 7, 9].map((k) => long[Math.floor(long.length * k / 10)]);
 
     // Stremio shows the Arabic one by itself, every time
-    await tell("mpv.upscaler", "off");
     const chosen = [];
     for (let n = 0; n < 6; n++) {
+        if (n === 2) await tell("mpv.upscaler", "off");   // much to draw at first, as on a slow device
         asked.length = 0;
         await open("film.mp4", ["english.srt", "eng"], ["late.srt", "ara"]);
-        for (let i = 0; i < 30 && !asked.length; i++) await sleep(1000);
+        for (let i = 0; i < 45 && !asked.length; i++) await sleep(1000);
         await sleep(2500);
         chosen.push(asked.join("+") || "none");
         if (!asked.length) {
@@ -178,6 +178,9 @@ try {
     await until(/subtitles: [\d.]+%? |back to how/, from, 60000);
     const quick = /subtitles: (?!at )[^\n]*/.exec(said.slice(from))?.[0] ?? "";
     check(/4% slower/.test(quick) && !/after \d+ s/.test(said.slice(from)), `the second time it's there before listening: ${quick}`);
+    await sleep(6000);
+    const known = await inTime(some);
+    check(known.right >= 4, `and the lines are at their own time: ${known.seen}`);
     // and a file that was right is left alone
     await run("history.back(), 1"); await sleep(3000);
     from = said.length;
@@ -198,8 +201,9 @@ try {
         for (const level of [1, 2, 3, 0]) {
             const at = said.length;
             await run(`document.querySelector('[data-choice="speech:${level}"]').click(), 1`);
-            await sleep(5000);
-            const says = await status();
+            await sleep(4000);
+            let says = "";
+            for (let i = 0; i < 12; i++) { says = await status(); if (level ? says.includes(`Clear speech: ${["", "Low", "Medium", "High"][level]}`) : !/Clear speech/.test(says)) break; await sleep(1000); }
             const ok = level ? new RegExp(`Clear speech: ${["", "Low", "Medium", "High"][level]}${channels === 6 ? ", from the surround" : "$"}`, "m").test(says) : !/Clear speech/.test(says);
             check(ok && !/refused|lavfi|af:|filter/i.test(said.slice(at).replace(/clear speech \w+ for \d channels/g, "")), `${channels} channels, level ${level}: ${/Clear speech[^\n]*/.exec(says)?.[0] ?? "off"}`);
             if (level === 2 && channels === 6) shot("panel-speech");

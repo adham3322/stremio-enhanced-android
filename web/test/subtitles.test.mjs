@@ -53,7 +53,7 @@ test("a subtitle is put in time: heard, found, handed back once, and left alone 
     let delay = 0;
     window.core = { getState: async () => ({ subtitles: [{ id: "a", url, lang: "ara" }], streamState: { subtitleDelay: delay } }) };
     window.fetch = async () => new Response(long, { headers: { "content-type": "text/plain" } });
-    const { setupFetch, setupSubtitleSync, subtitleStatus, sent, event } = await load("../test/syncForTests.ts");
+    const { setupFetch, setupSubtitleSync, subtitleStatus, filmLoads, sent, event } = await load("../test/syncForTests.ts");
     setupFetch(); setupSubtitleSync();
     const wait = () => new Promise((r) => setTimeout(r, 20));
     const asked = () => sent.filter(([m]) => m === "subtitles.sync");
@@ -77,7 +77,9 @@ test("a subtitle is put in time: heard, found, handed back once, and left alone 
     // the connection was cut and the film goes on: no new file
     event("mpv", { type: "start" }); event("mpv", { type: "prop", name: "duration", value: "5400" }); await wait();
     assert.deepEqual([dropped.length, asked().length, asked()[1][4]], [2, 2, 3]);
-    // the file as it came, chosen in the menu
+    // the file as it came, chosen in the menu some time later
+    const clock = performance.now.bind(performance);
+    performance.now = () => clock() + 60000;
     await window.fetch(url); await wait();
     assert.deepEqual([dropped.length, asked().length], [2, 2]);
     assert.match(subtitleStatus(), /as they came/);
@@ -87,8 +89,13 @@ test("a subtitle is put in time: heard, found, handed back once, and left alone 
     event("mpv", { type: "start" }); event("mpv", { type: "prop", name: "duration", value: "5400" });
     await window.fetch(url); await wait();
     assert.match(await dropped[2].text(), /00:01:12,000 --> 00:01:14,000\nسطر 2/);
+    // Stremio loads the film again, and everything it was given is gone: it gets it again
+    filmLoads(); event("mpv", { type: "start" }); event("mpv", { type: "prop", name: "duration", value: "5400" });
+    await window.fetch(url); await wait();
+    assert.ok(dropped.length >= 4 && /lined up/.test(subtitleStatus()), `${dropped.length} ${subtitleStatus()}`);
     // one from inside the film needs nothing
     event("mpv", { type: "prop", name: "track-list", value: JSON.stringify([{ type: "sub", selected: true }]) }); await wait();
     assert.equal(subtitleStatus(), null);
     assert.equal(sent.at(-1)[0], "subtitles.stop");
+    for (const fn of listeners.hashchange) fn();   // no more reminders
 });
