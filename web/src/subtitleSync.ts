@@ -4,7 +4,7 @@
 import Helpers from "@enhanced/utils/Helpers";
 import { existsSync, readFileSync, writeFileSync, ROOT } from "./shims/fs";
 import { onFetched } from "./host/fetch";
-import { onLoad } from "./host/loading";
+import { loading, onLoad } from "./host/loading";
 import { onPrefs, prefs } from "./host/prefs";
 import { log } from "./log";
 import { on, tell } from "./native";
@@ -96,12 +96,12 @@ async function remind() {
 }
 
 export function setupSubtitleSync() {
-    onFetched(async (url, res) => {
+    onFetched(async (url, res, began) => {
         if (!inPlayer() || !res.ok || /json|image|script|video|audio|mpegurl|font/.test(res.headers.get("content-type") ?? "")) return;
         const copy = res.clone();   // now: later the page has read it
         const track = tracksOf(await playerState()).find((t) => isAt(t, url));
         if (!track) return void copy.body?.cancel();
-        fetched = true;
+        if (began === loading()) fetched = true;
         void copy.arrayBuffer().then((b) => {
             const language = res.headers.get(LANGUAGE) ?? track.lang, text = decode(new Uint8Array(b), language), times = timesOf(text);
             tell("subtitles.stop");

@@ -7,7 +7,7 @@ import { context } from "./page";
 import { inPlayer } from "./player";
 import { decode, isMessage, isStyled } from "./subtitleFile";
 
-const TRIES = 8, EACH = 8000, ALL = 25_000;   // ms
+const TRIES = 8, STATE = 5000, EACH = 8000, ALL = 25_000;   // ms
 /** What the page gets instead says which language it is in. */
 export const LANGUAGE = "x-subtitle-language";
 const OTHER_THINGS = /json|image|script|video|audio|mpegurl|font|css/;
@@ -40,7 +40,7 @@ async function mend(url: string, res: Response | null, get: (url: string) => Pro
     const before = mended.get(url);
     if (before) return answer(before);
     const copy = res?.ok ? res.clone() : null;
-    const p = await within(playerState(), 1500), tracks = tracksOf(p), track = tracks.find((t) => isAt(t, url));
+    const p = await within(playerState(), STATE), tracks = tracksOf(p), track = tracks.find((t) => isAt(t, url));
     // a second address of its own is Stremio's to try
     if (!track || !copy && full(track.url) === url && track.fallbackUrl && full(track.fallbackUrl) !== url) { void copy?.body?.cancel(); return null; }
     if (copy && !isMessage(decode(new Uint8Array(await copy.arrayBuffer()), track.lang))) return null;

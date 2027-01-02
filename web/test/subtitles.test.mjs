@@ -211,3 +211,31 @@ test("links without a subtitle never reach the menu", async () => {
     slow = null; free();
     assert.deepEqual(await settled(), ["fresh"]);
 });
+
+test("a subtitle that was asked for before the film started again doesn't count for the new start", async () => {
+    const listeners = {}, keys = [];
+    Object.assign(globalThis, { location: { href: "https://web.stremio.com/#/player/x", hash: "#/player/x", origin: "https://web.stremio.com" }, addEventListener: (type, fn) => { (listeners[type] ??= []).push(fn); } });
+    globalThis.KeyboardEvent = class { constructor(type, o) { Object.assign(this, { type }, o); } };
+    globalThis.document = { body: { dispatchEvent: (e) => keys.push(e.type + e.key) } };
+    const text = Array.from({ length: 30 }, (_, i) => `${i + 1}\n00:${String(i).padStart(2, "0")}:10,000 --> 00:${String(i).padStart(2, "0")}:12,000\nx ${i + 1}\n`).join("\n");
+    window.core = { getState: async (m) => m === "ctx" ? { profile: { settings: { subtitlesLanguage: "ara" } } } : { subtitles: [], selected: { stream: { subtitles: [{ id: "1", url: "https://subs.example/1", lang: "ara" }] } } } };
+    let free; const slow = new Promise((r) => { free = r; });
+    window.fetch = async () => { await slow; return new Response(text, { headers: { "content-type": "text/plain" } }); };
+    const waits = [], real = globalThis.setTimeout;
+    const m = await load("../test/syncForTests.ts");
+    m.setupFetch(); m.setupSubtitleLinks(); m.setupSubtitleSync();
+    globalThis.setTimeout = (fn, ms, ...a) => ms === 10_000 || ms === 25_000 ? (waits.push(fn), 0) : real(fn, ms, ...a);
+    try {
+        m.filmLoads();
+        const got = window.fetch("https://subs.example/1");
+        m.filmLoads(); free(); await got;
+        await new Promise((r) => real(r, 50));
+        waits.at(-1)(); await new Promise((r) => real(r, 50));
+        assert.deepEqual(keys, ["keydownc", "keyupc"]);
+        // and one from this start does
+        keys.length = 0; m.filmLoads();
+        await window.fetch("https://subs.example/1"); await new Promise((r) => real(r, 50));
+        waits.at(-1)(); await new Promise((r) => real(r, 50));
+        assert.deepEqual(keys, []);
+    } finally { globalThis.setTimeout = real; }
+});

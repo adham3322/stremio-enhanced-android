@@ -96,7 +96,7 @@ jobs:
     needs: build
     if: ${{ !cancelled() && (needs.build.result == 'success' || inputs.from_run) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 32
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:

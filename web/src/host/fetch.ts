@@ -2,12 +2,13 @@
 // so requests a page may not make itself go through the app instead (NativeHttp.kt), without cookies.
 import { call, tell } from "../native";
 import { bytesOf, fromBase64, toBase64 } from "../shims/bytes";
+import { loading } from "./loading";
 
 const pageFetch = window.fetch.bind(window);
 const blocked = new Set<string>();   // origins that refused the page before
 const SAFE = new Set(["GET", "HEAD"]);
 let nextId = 0;
-type Hook = (url: string, res: Response) => Promise<void>;
+type Hook = (url: string, res: Response, began: number) => Promise<void>;   // began: in which loading of the film it was asked for
 const hooks: Hook[] = [];
 /** Hears about everything the page fetched, before the page does. To read it, take a clone. The page doesn't wait long for it. */
 export const onFetched = (fn: Hook) => void hooks.push(fn);
@@ -61,7 +62,7 @@ export function setupFetch() {
     };
     askQuietly = (url) => ask(url);
     window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = new URL(input instanceof Request ? input.url : input, location.href).href;
+        const url = new URL(input instanceof Request ? input.url : input, location.href).href, began = loading();
         const reads = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase() === "GET";
         let res: Response | null = reads && ready?.(url) || null, problem: any;
         const had = !!res;
@@ -69,7 +70,7 @@ export function setupFetch() {
         if (mend && !had && reads && problem?.name !== "AbortError") try { res = await mend(url, res, (u) => ask(u)) ?? res; } catch { /* then as it came */ }
         if (!res) throw problem;
         for (const fn of hooks) try {
-            await Promise.race([fn(url, res), new Promise((r) => setTimeout(r, 1500))]);
+            await Promise.race([fn(url, res, began), new Promise((r) => setTimeout(r, 1500))]);
         } catch { /* the page gets it all the same */ }
         return res;
     };

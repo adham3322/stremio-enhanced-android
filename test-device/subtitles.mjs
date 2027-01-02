@@ -2,7 +2,7 @@
 // film in the public domain: the test knows when its lines are said (detour-lines.json), and hands out subtitles that are off.
 // usage: node subtitles.mjs test.apk results   (needs adb, ffmpeg, curl and a test build: -PpageDebugging)
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, writeFileSync, readFileSync, statSync, openSync, readSync, closeSync } from "node:fs";
+import { mkdirSync, writeFileSync, readFileSync, existsSync, statSync, openSync, readSync, closeSync } from "node:fs";
 import { createServer } from "node:http";
 import { deflateSync } from "node:zlib";
 
@@ -49,6 +49,7 @@ createServer((q, r) => {
     const name = q.url.slice(1).split("?")[0];
     if (SUBTITLES[name]) { asked.push(name); r.writeHead(200, { "content-type": "application/x-subrip", "access-control-allow-origin": "*" }); return r.end(SUBTITLES[name]); }
     if (name.endsWith(".srt")) { asked.push(name); r.writeHead(404, { "access-control-allow-origin": "*" }); return r.end("not here"); }
+    if (!existsSync(`${out}/${name}`)) { r.writeHead(404, { "access-control-allow-origin": "*" }); return r.end("not here"); }
     const path = `${out}/${name}`, size = statSync(path).size, m = /bytes=(\d+)-(\d*)/.exec(q.headers.range ?? "");
     const from = m ? +m[1] : 0, to = m?.[2] ? +m[2] : size - 1, body = Buffer.alloc(to - from + 1), f = openSync(path, "r");
     readSync(f, body, 0, body.length, from); closeSync(f);
@@ -101,7 +102,7 @@ function finish() {
     log.kill();
     process.exit(failed || problems.length ? 1 : 0);
 }
-setTimeout(() => { failed = new Error("the whole test took too long"); try { shot("stuck"); } catch { /* then without */ } finish(); }, 1080000);
+setTimeout(() => { failed = new Error("the whole test took too long"); try { shot("stuck"); } catch { /* then without */ } finish(); }, 1380000);
 
 try {
     await page();
@@ -201,7 +202,19 @@ try {
     check(/Subtitles: in time with the film/.test(await status()), `a file that's right stays as it is: ${/Timing[^\n]*/.exec(fine)?.[0]} | ${(await status()).split("\n").pop()}`);
     await closePanel();
 
-    // --- links that hold no subtitle: a message, and one that isn't there
+    // --- links that hold no subtitle: a message, and one that isn't there. First whether the good one comes every time
+    const instead = [];
+    for (let n = 0; n < 5; n++) {
+        await run("history.back(), 1"); await sleep(2500);
+        asked.length = 0;
+        await open("film.mkv", ["english.srt", "eng"], ["message.srt", "ara"], ["broken.srt", "ara"], ["right.srt", "ara"]);
+        const middle = String((lines[some[1] - 1][0] + lines[some[1] - 1][1]) / 2);
+        let sees = "";
+        for (let i = 0; i < 14 && !/سطر/.test(sees); i++) { await sleep(3000); await tell("mpv.set", "pause", "yes"); await tell("mpv.set", "time-pos", middle); await sleep(300); sees = await shownNow(); }
+        await tell("mpv.set", "pause", "no");
+        instead.push(sees ? "shown" : `not shown, asked for ${asked}`);
+    }
+    check(instead.every((i) => i === "shown"), `the one that works is shown each time: ${instead}`);
     for (const [links, word] of [[["message.srt", "broken.srt", "right.srt"], "سطر"], [["broken.srt", "message.srt"], "line"]]) {
         await run("history.back(), 1"); await sleep(3000);
         from = said.length; asked.length = 0;
@@ -210,8 +223,8 @@ try {
         await sleep(3000);
         shot(`instead-of-${links[0]}`);
         await sleep(25000);
-        const instead = await inTime(some);
-        check(!asked[0].startsWith("right") && instead.right >= 4 && instead.seen.filter((s) => s.startsWith(word)).length >= 4, `${links} gives ${instead.seen}; asked for ${asked}; ${/a link without[^\n]*/.exec(said.slice(from))?.[0]}`);
+        const now = await inTime(some);
+        check(!asked[0].startsWith("right") && now.right >= 4 && now.seen.filter((s) => s.startsWith(word)).length >= 4, `${links} gives ${now.seen}; asked for ${asked}; ${/a link without[^\n]*/.exec(said.slice(from))?.[0]}`);
     }
 
     // --- what an addon lists: the links without a subtitle aren't in Stremio's menu at all
