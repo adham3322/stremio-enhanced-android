@@ -91,9 +91,9 @@ const languageName = (code: string) => { try { return new Intl.DisplayNames(["en
 export function setupSubtitleSync() {
     onFetched(async (url, res) => {
         if (!inPlayer() || !res.ok || /json|image|script|video|audio|mpegurl|font/.test(res.headers.get("content-type") ?? "")) return;
+        const copy = res.clone();   // now: later the page has read it
         const track = await trackAt(url);
-        if (!track) return;
-        const copy = res.clone();
+        if (!track) return void copy.body?.cancel();
         void copy.arrayBuffer().then((b) => {
             const text = decode(new Uint8Array(b), track.lang), times = timesOf(text);
             tell("subtitles.stop");

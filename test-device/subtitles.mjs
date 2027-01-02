@@ -34,9 +34,10 @@ const clock = (t) => { const ms = Math.max(0, Math.round(t * 1000)); return `${[
 const WORD = Buffer.from([0xd3, 0xd8, 0xd1]);   // سطر
 const file = (speed, shift, word = WORD) => Buffer.concat(lines.flatMap(([a, b], i) => [Buffer.from(`${i + 1}\r\n${clock((a - shift) / speed)} --> ${clock((b - shift) / speed)}\r\n`), word, Buffer.from(` ${i + 1}\r\n\r\n`)]));
 const SUBTITLES = { "late.srt": file(1, 7.3), "pal.srt": file(25 / 23.976, 0), "right.srt": file(1, 0), "english.srt": file(1, 0, Buffer.from("line")) };
+const asked = [];
 createServer((q, r) => {
     const name = q.url.slice(1).split("?")[0];
-    if (SUBTITLES[name]) { r.writeHead(200, { "content-type": "application/x-subrip", "access-control-allow-origin": "*" }); return r.end(SUBTITLES[name]); }
+    if (SUBTITLES[name]) { asked.push(name); r.writeHead(200, { "content-type": "application/x-subrip", "access-control-allow-origin": "*" }); return r.end(SUBTITLES[name]); }
     const path = `${out}/${name}`, size = statSync(path).size, m = /bytes=(\d+)-(\d*)/.exec(q.headers.range ?? "");
     const from = m ? +m[1] : 0, to = m?.[2] ? +m[2] : size - 1, body = Buffer.alloc(to - from + 1), f = openSync(path, "r");
     readSync(f, body, 0, body.length, from); closeSync(f);
@@ -106,6 +107,7 @@ try {
         await run(`location.hash=${JSON.stringify(`#/player/${stream}`)}, 1`);
     };
     // what the screen shows in the middle of some lines
+    const once = (from) => (said.slice(from).match(/subtitles: at (\d+) s/g) ?? []);
     const inTime = async (which) => {
         await tell("mpv.set", "pause", "yes");
         const seen = [];
@@ -130,6 +132,24 @@ try {
     const long = lines.map(([a, b], i) => [i + 1, b - a, a]).filter(([, d, a]) => d > 1.8 && a > 90 && a < 400).map(([n]) => n);
     const some = [1, 3, 5, 7, 9].map((k) => long[Math.floor(long.length * k / 10)]);
 
+    // Stremio shows the Arabic one by itself, every time
+    await tell("mpv.upscaler", "off");
+    const chosen = [];
+    for (let n = 0; n < 6; n++) {
+        asked.length = 0;
+        await open("film.mp4", ["english.srt", "eng"], ["late.srt", "ara"]);
+        for (let i = 0; i < 30 && !asked.length; i++) await sleep(1000);
+        await sleep(2500);
+        chosen.push(asked.join("+") || "none");
+        if (!asked.length) {
+            note(`no subtitle: ${await run("core.getState('player').then((p) => JSON.stringify([p?.streamState, p?.subtitles?.length, p?.selected?.stream?.subtitles?.map((s) => s.lang), location.hash.length]))")}`);
+            note(`the page: ${await run("document.querySelector('[class*=\"player-container\"]')?.innerText.slice(0, 200)")}`);
+            shot(`no-subtitle-${n}`);
+        }
+        await run("history.back(), 1"); await sleep(2500);
+    }
+    check(chosen.every((c) => /^late\.srt/.test(c)), `the Arabic one is chosen each time: ${chosen}`);
+
     for (const [name, file, speed, shift] of [["film.mp4", "late.srt", 1, 7.3], ["film.mkv", "pal.srt", 25 / 23.976, 0]]) {
         const from = said.length;
         await open(name, ["english.srt", "eng"], [file, "ara"]);
@@ -143,6 +163,10 @@ try {
         check(/Subtitles: lined up, /.test(await status()), `the panel says so: ${(await status()).replace(/\n/g, " | ")}`);
         shot(`panel-${file}`);
         await closePanel();
+        // it has looked, and now it's quiet: the next look is minutes away
+        await sleep(20000);
+        const looks = once(from), same = looks.filter((l, i) => looks.indexOf(l) !== i);
+        check(same.length === 0, `no place is listened to twice: ${looks.map((l) => l.slice(14))}`);
         const after = await inTime(some);
         check(after.right >= 4, `lines ${some} at their own time: ${after.seen}`);
         shot(`line-${file}`);

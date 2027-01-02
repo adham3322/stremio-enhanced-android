@@ -9,7 +9,7 @@ const SAFE = new Set(["GET", "HEAD"]);
 let nextId = 0;
 type Hook = (url: string, res: Response) => Promise<void>;
 const hooks: Hook[] = [];
-/** Hears about everything the page fetched, before the page does. To read it, take a clone. */
+/** Hears about everything the page fetched, before the page does. To read it, take a clone. The page doesn't wait long for it. */
 export const onFetched = (fn: Hook) => void hooks.push(fn);
 
 async function appFetch(req: Request): Promise<Response> {
@@ -49,7 +49,9 @@ export function setupFetch() {
     };
     window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
         const res = await ask(input, init);
-        for (const fn of hooks) try { await fn(new URL(input instanceof Request ? input.url : input, location.href).href, res); } catch { /* the page gets it all the same */ }
+        for (const fn of hooks) try {
+            await Promise.race([fn(new URL(input instanceof Request ? input.url : input, location.href).href, res), new Promise((r) => setTimeout(r, 1500))]);
+        } catch { /* the page gets it all the same */ }
         return res;
     };
 }

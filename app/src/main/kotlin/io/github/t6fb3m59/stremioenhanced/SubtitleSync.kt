@@ -65,14 +65,17 @@ class SubtitleSync(private val context: Context, private val player: MpvPlayer, 
             }
             val t = found
             AppLog.info("subtitles", "at ${start.toInt()} s, after ${(System.currentTimeMillis() - took) / 1000} s: ${t ?: if (heard) "not sure" else "no sound"}")
+            val same = t != null && near != null && abs(t.of(start) - near.of(start)) < SAME
             when {
-                t != null && near != null && abs(t.of(start) - near.of(start)) < SAME -> {
+                // or nothing to go by: what was right before probably still is
+                same || t == null && near != null && to >= 0 -> {
                     if (to < 0) say("found", near)
-                    if (start > to + gap || start < from) from = start
-                    gap = min(gap * 2, MOST); to = start + 90; misses = 0
+                    if (same) gap = min(gap * 2, MOST)
+                    if (to < 0 || at < from || at > to + gap) from = at
+                    to = start + 90; misses = 0; earliest = 0.0
                 }
-                t != null -> { now = t; from = start; to = start + 90; gap = NEXT; misses = 0; say("found", t) }
-                near != null && to >= 0 -> to = start + 90   // what was right is probably still
+                // also for the part up to there, if it had to look further on
+                t != null -> { now = t; from = at; to = start + 90; gap = NEXT; misses = 0; earliest = 0.0; say("found", t) }
                 ++misses == 3 -> if (near == null) return say("nothing") else { now = null; misses = 0; earliest = 0.0 }
                 else -> earliest = start + 180
             }
