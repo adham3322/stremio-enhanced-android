@@ -13,6 +13,7 @@ import { setupSearch } from "./search";
 import { setupTaps } from "./taps";
 import { setupTouch } from "./touch";
 import { setupUpscaler } from "./upscaler";
+import { setupSubtitleSync } from "./subtitleSync";
 import { setupAddonUpdater } from "./addonsPage";
 import { setupYoutube } from "./youtube";
 import { setupTv, setupTvKeys } from "./tv";
@@ -44,6 +45,7 @@ function start() {
     setupCore();
     setupMpv();
     setupFetch();
+    setupSubtitleSync();
     setupDevice();
     adaptSettings();
 

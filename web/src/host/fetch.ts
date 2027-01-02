@@ -7,6 +7,10 @@ const pageFetch = window.fetch.bind(window);
 const blocked = new Set<string>();   // origins that refused the page before
 const SAFE = new Set(["GET", "HEAD"]);
 let nextId = 0;
+type Hook = (url: string, res: Response) => Promise<void>;
+const hooks: Hook[] = [];
+/** Hears about everything the page fetched, before the page does. To read it, take a clone. */
+export const onFetched = (fn: Hook) => void hooks.push(fn);
 
 async function appFetch(req: Request): Promise<Response> {
     req.signal.throwIfAborted();
@@ -29,7 +33,7 @@ async function appFetch(req: Request): Promise<Response> {
 }
 
 export function setupFetch() {
-    window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const ask = async (input: RequestInfo | URL, init?: RequestInit) => {
         const req = new Request(input, init);
         const { origin, protocol } = new URL(req.url);
         const foreign = /^https?:$/.test(protocol) && origin !== location.origin;
@@ -42,5 +46,10 @@ export function setupFetch() {
             blocked.add(origin);
             return res;
         }
+    };
+    window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+        const res = await ask(input, init);
+        for (const fn of hooks) try { await fn(new URL(input instanceof Request ? input.url : input, location.href).href, res); } catch { /* the page gets it all the same */ }
+        return res;
     };
 }

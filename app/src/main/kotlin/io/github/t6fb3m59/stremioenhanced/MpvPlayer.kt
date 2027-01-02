@@ -33,6 +33,8 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
     @Volatile private var decoded = false   // see hasPicture
     @Volatile private var hdr: String? = null   // see keepHdr
     @Volatile var paused = true; private set
+    @Volatile var position = 0.0; private set   // in the film, in seconds
+    @Volatile var buffering = false; private set   // waits for the connection
     // for watchClock, on the main thread
     private val clockCheck = Runnable { watchClock() }
     private var clockBefore: Clock? = null
@@ -56,6 +58,10 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
     private var wantedSharp = 0   // in percent
     private var tooSharp = false   // the device turned out too slow even for that
     @Volatile private var sharp = 0   // what this film gets
+    // for clearSpeech, on the worker only
+    private val network = File(context.filesDir, ClearSpeech.NETWORK)
+    private var speech = ClearSpeech.OFF
+    private var soundFilter = ""
     private val redrawn get() = upscaler != Upscaler.OFF || sharp > 0
     private val drawing get() = upscaler.id + if (sharp > 0) " with sharpness $sharp" else ""
     private var shader = ""
@@ -68,6 +74,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         val certs = File(context.filesDir, "cacert.pem")
         // on a full disk the ones from before do
         try { writeShaders(context) } catch (e: IOException) { AppLog.warn("player", "shaders: ${e.message}") }
+        try { network.writeBytes(context.assets.open("speech/${ClearSpeech.NETWORK}").use { it.readBytes() }) } catch (e: IOException) { AppLog.warn("player", "speech: ${e.message}") }
         try { writeCertificates(certs) } catch (e: IOException) { AppLog.warn("player", "certificates: ${e.message}") }
         mapOf(
             "config" to "no", "profile" to "fast", "vo" to "null", "gpu-context" to "android", "opengl-es" to "yes",
@@ -88,6 +95,7 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         mpv.addObserver(this)
         observe("pause")
         observe("hwdec-current")
+        observe("paused-for-cache")
         mpv.observeProperty(GAMMA, MPVLib.MpvFormat.MPV_FORMAT_STRING)
     }
 
@@ -227,6 +235,32 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         upscale()
     } }
 
+    /** What plays, for the app to listen to. Null if nothing does, or if it has no end. Waits for mpv: not on the main thread. */
+    fun film(): Film? {
+        var film: Film? = null
+        val asked = run {
+            fun of(name: String) = mpv.getPropertyString(name)?.takeIf { it.isNotEmpty() && it != "no" }
+            film = Film(of("path") ?: return@run, of("aid") ?: return@run, of("duration")?.toDoubleOrNull()?.takeIf { it > 180 } ?: return@run)
+        }
+        return try { asked.get(5, TimeUnit.SECONDS); film } catch (_: TimeoutException) { null }
+    }
+
+    fun setSpeech(level: ClearSpeech) { run { if (speech != level) { speech = level; clearSpeech() } } }
+
+    // mpv keeps what it had if it can't make the new one
+    private fun filtered() = mpv.getPropertyString("af")?.contains("arnndn") == true
+
+    /** Gives the sound the filter that fits it. On the worker only. */
+    private fun clearSpeech() {
+        fun number(name: String) = mpv.getPropertyString(name)?.toIntOrNull()
+        val channels = number("audio-params/channel-count") ?: number("current-tracks/audio/demux-channel-count") ?: 2
+        val filter = speech.filter(channels, network.path)
+        if (filter == soundFilter) return
+        soundFilter = filter
+        mpv.setPropertyString("af", filter)
+        AppLog.info("player", "clear speech ${speech.name.lowercase()} for $channels channels${if (filter.isEmpty() || filtered()) "" else ": refused"}")
+    }
+
     /** How large the film is drawn. The small window doesn't count: it's no reason to start the decoder again. */
     fun setScreen(size: Size) { run { if (size != screen) { screen = size; most = Upscaler.LARGE; tooSharp = false; upscale() } } }
 
@@ -236,7 +270,8 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         val out = JSONObject().put("now", upscaler.id).put("width", number("video-params/w")).put("height", number("video-params/h"))
             .put("outWidth", number("osd-dimensions/w") - number("osd-dimensions/ml") - number("osd-dimensions/mr"))
             .put("outHeight", number("osd-dimensions/h") - number("osd-dimensions/mt") - number("osd-dimensions/mb"))
-            .put("dropped", number("frame-drop-count")).put("steps", if (upscaler == Upscaler.OFF) "" else passes())
+            .put("dropped", number("frame-drop-count"))
+            .put("speech", if (soundFilter.isNotEmpty() && filtered()) speech.id else 0).put("channels", number("audio-params/channel-count")).put("steps", if (upscaler == Upscaler.OFF) "" else passes())
             .put("sharp", if (sharp > 0 && steps(listOf("sharpening"))?.isNotEmpty() == true) sharp else 0)
         done(out)
     } }
@@ -392,9 +427,9 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
 
     override fun event(eventId: Int) {
         val type = when (eventId) {
-            MpvEvent.MPV_EVENT_START_FILE -> { hdr = null; described = false; run { upscaler = Upscaler.OFF; sharp = 0; shader = "" }; stillSaid = false; ownSeek = false; pageSeek = false; "start" }
-            MpvEvent.MPV_EVENT_FILE_LOADED -> { twoLayers(); run { upscale() }; "loaded" }
-            MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> { pageSeek = false; if (paused) run { reportTime() }; trimPadding(); describe(); startWatch(); "restart" }
+            MpvEvent.MPV_EVENT_START_FILE -> { hdr = null; described = false; run { upscaler = Upscaler.OFF; sharp = 0; shader = "" }; stillSaid = false; ownSeek = false; pageSeek = false; position = 0.0; "start" }
+            MpvEvent.MPV_EVENT_FILE_LOADED -> { twoLayers(); run { upscale(); clearSpeech() }; "loaded" }
+            MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> { pageSeek = false; if (paused) run { reportTime() }; trimPadding(); run { clearSpeech() }; describe(); startWatch(); "restart" }
             else -> return
         }
         report(JSONObject().put("type", type))
@@ -413,10 +448,12 @@ class MpvPlayer(context: Context, private val send: (JSONObject) -> Unit) : Surf
         if (property == "time-pos") {
             // changes with every frame: the page needs it a few times a second, and at once after a seek
             val time = value.toDoubleOrNull() ?: return
+            position = time
             val now = System.currentTimeMillis()
             if (now - sentAt < 200 && abs(time - sentTime) < 1) return
             sentAt = now; sentTime = time
         }
+        if (property == "paused-for-cache") buffering = value == "yes"
         if (property == "pause") {
             paused = value == "yes"
             sentAt = 0

@@ -70,6 +70,7 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
     private lateinit var web: StremioPage
     private lateinit var bridge: WebBridge
     private lateinit var player: MpvPlayer
+    private lateinit var subtitles: SubtitleSync
     private lateinit var film: SurfaceView
     private lateinit var lastFrame: LastFrame
     private lateinit var http: NativeHttp
@@ -156,6 +157,7 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
         files = AppFiles(filesDir.resolve("enhanced"))
         audio = getSystemService(AudioManager::class.java)
         player = MpvPlayer(this) { onPlayer(it) }
+        subtitles = SubtitleSync(applicationContext, player) { runOnUiThread { bridge.event("subtitles", it) } }
         lastFrame = LastFrame(this)
         film = SurfaceView(this).apply {
             // before the player's own, which lets go of the surface
@@ -226,6 +228,14 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
                 fitFilm()
                 player.setUpscaler(level, exact, a.optBoolean(3, false), a.optInt(4, 0).coerceIn(0, 100))
             }
+            "mpv.speech" -> player.setSpeech(ClearSpeech.of(a.getInt(0)))
+            "subtitles.sync" -> {
+                val starts = a.getJSONArray(0); val ends = a.getJSONArray(1)
+                require(starts.length() == ends.length() && starts.length() in 1..20000) { "not a subtitle file" }
+                subtitles.start(Lines(DoubleArray(starts.length(), starts::getDouble), DoubleArray(ends.length(), ends::getDouble)),
+                    if (a.isNull(2)) null else Timing(a.getDouble(2).coerceIn(0.9, 1.1), a.getDouble(3)))
+            }
+            "subtitles.stop" -> subtitles.stop()
             "mpv.upscaler.state" -> {
                 val now = lines(screen().mode); val most = screen().supportedModes.maxOfOrNull(::lines) ?: now
                 return player.upscalerState { reply.send(it.put("screen", now).put("screenMost", most), null) }
@@ -234,7 +244,7 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
                 require(MpvRules.read(a.getString(0))) { "mpv property refused: ${a.getString(0)}" }
                 player.observe(a.getString(0))
             }
-            "mpv.reset" -> { player.reset(); active = false; updatePlayback() }
+            "mpv.reset" -> { subtitles.stop(); player.reset(); active = false; updatePlayback() }
             "http.fetch" -> return http.fetch(a.getJSONObject(0), reply::send)
             "http.abort" -> http.abort(a.getInt(0))
             "player.active" -> { active = a.getBoolean(0); if (!active) { session.setMetadata(null); lastFrame.clear() }; updatePlayback() }
@@ -513,6 +523,7 @@ class MainActivity : ComponentActivity(), StremioPage.Host {
         session.release()
         root.removeAllViews()
         web.destroy()
+        subtitles.destroy()
         player.destroy()
         lastFrame.destroy()
     }

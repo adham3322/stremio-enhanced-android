@@ -230,6 +230,9 @@ export function setupMpv() {
     const upscaler = () => tell("mpv.upscaler", prefs.upscaler, prefs.upscaleTo, prefs.upscalerExact, session.compare, prefs.sharpness);
     onPrefs(upscaler);
     upscaler();
+    const speech = () => tell("mpv.speech", prefs.speech);
+    onPrefs(speech);
+    speech();
     window.addEventListener("online", () => { if (retry) { clearTimeout(retry); retry = setTimeout(tryAgain, 500); } });
 
     ipcMain.on(MPV.IS_AVAILABLE, (e) => { e.returnValue = true; });

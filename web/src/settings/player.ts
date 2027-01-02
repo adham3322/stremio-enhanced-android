@@ -1,7 +1,7 @@
 import { createSelectOption, createToggleOption } from "@enhanced/components/ui-controls/uiControls";
 import { isChapterMarkersEnabled, setChapterMarkersEnabledState } from "@enhanced/preload/ui/player/chapterMarkers";
 import { prefs, setPref, type UpscalerLevel } from "../host/prefs";
-import { LEVELS, SHARPNESS, TARGETS, YOUTUBE } from "../upscalerText";
+import { LEVELS, SHARPNESS, SPEECH, TARGETS, YOUTUBE } from "../upscalerText";
 import { boot } from "../native";
 
 export function buildPlayerCategoryContent(category: HTMLElement): void {
@@ -28,8 +28,18 @@ export function buildPlayerCategoryContent(category: HTMLElement): void {
     }).row);
     category.appendChild(createSelectOption({
         id: "android-sharpness", label: "Sharpness", value: String(prefs.sharpness),
-        description: "Makes edges stand out, also in videos that aren't upscaled. Medium comes closest to the original film, High goes past it.",
+        description: "Makes edges stand out, also in videos that aren't upscaled. Low is enough for a good picture, Medium suits compressed ones, and High is strong.",
         options: SHARPNESS.map((t) => ({ value: String(t.value), label: t.label })), onChange: (v: string) => setPref("sharpness", Number(v)),
+    }).row);
+    category.appendChild(createSelectOption({
+        id: "android-speech", label: "Clear speech", value: String(prefs.speech),
+        description: "Brings voices forward and turns music and effects down. High also makes quiet lines louder.",
+        options: SPEECH.map((t) => ({ value: String(t.value), label: t.label })), onChange: (v: string) => setPref("speech", Number(v)),
+    }).row);
+    category.appendChild(createToggleOption({
+        id: "android-subtitle-sync", label: "Line up subtitles", checked: prefs.subtitleSync,
+        description: "Listens to a minute or two of the film ahead, and moves subtitles from addons to where people talk. It loads that part of the film twice. Their language is under Player, in Stremio's own settings.",
+        onChange: (v: boolean) => setPref("subtitleSync", v),
     }).row);
     category.appendChild(createSelectOption({
         id: "android-upscale-to", label: "Upscale to", value: String(prefs.upscaleTo),

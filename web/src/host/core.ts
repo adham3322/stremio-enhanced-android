@@ -2,6 +2,7 @@
 // So it always gets an address: direct links play, and torrents still say the server is off.
 import { boot, call, on } from "../native";
 import { log } from "../log";
+import { prefs, setPref } from "./prefs";
 
 const patched = new WeakSet<object>();
 
@@ -32,6 +33,17 @@ export async function useOwnServer(core: any): Promise<string> {
     return own;
 }
 
+// Subtitles start in Arabic, and in English where there are none. It's Stremio's own setting, which begins in English. Done once for
+// each account, and only if nothing else was chosen: what's picked in the settings afterwards stays
+export async function arabicFirst(core: any): Promise<boolean> {
+    const profile = (await core.getState("ctx"))?.profile, settings = profile?.settings, who = profile?.auth?.user?._id ?? "guest";
+    if (!settings || prefs.arabicFor.includes(who)) return false;
+    setPref("arabicFor", [...prefs.arabicFor.slice(-9), who]);
+    if (settings.subtitlesLanguage && settings.subtitlesLanguage !== "eng") return false;
+    await core.dispatch({ action: "Ctx", args: { action: "UpdateSettings", args: { ...settings, subtitlesLanguage: "ara", secondarySubtitlesLanguage: settings.secondarySubtitlesLanguage ?? "eng" } } });
+    return true;
+}
+
 // no "server is not available" while it's off on purpose, nor before Stremio has noticed that it's up
 const AWAY = ["", "off", "downloading", "starting"];
 export const expectedAway = (state: string, address: string, noticed = true) =>
@@ -47,7 +59,8 @@ export function setupCore() {
     };
     const check = () => {
         if (!core) return;
-        useOwnServer(core).then((a) => { address = a; show(); }).catch((e) => { address ||= "unknown"; show(); log.warn(`server address: ${e.message}`); });
+        useOwnServer(core).then((a) => { address = a; show(); }).catch((e) => { address ||= "unknown"; show(); log.warn(`server address: ${e.message}`); })
+            .then(() => arabicFirst(core)).catch((e) => log.warn(`subtitle language: ${e.message}`));
     };
     const setState = (now: string) => {
         if (now !== state) {

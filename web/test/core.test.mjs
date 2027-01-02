@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { load } from "./bundle.mjs";
 
-const { expectedAway, keepServerAddress, useOwnServer } = await load("host/core.ts");
+const { arabicFirst, expectedAway, keepServerAddress, useOwnServer } = await load("host/core.ts");
 const server = (o) => keepServerAddress({ getState: async (model) => ({ model, selected: { transportUrl: "http://127.0.0.1:11480/" }, baseUrl: null, ...o }) });
 
 test("direct links get an address while the server is off", async () => {
@@ -37,4 +37,16 @@ test("the missing server warning shows only when something is wrong", () => {
     assert.equal(expectedAway("", ""), true);
     assert.equal(expectedAway("running", own, false), true);
     assert.equal(expectedAway("failed", own, false), false);
+});
+
+test("subtitles start in Arabic, once for each account, and a choice stays", async () => {
+    const sent = [];
+    const core = (user, subtitlesLanguage, more = {}) => ({ getState: async () => ({ profile: { auth: user && { user: { _id: user } }, settings: { subtitlesLanguage, secondarySubtitlesLanguage: null, volume: 50, ...more } } }), dispatch: async (a) => { sent.push(a.args.args); } });
+    assert.equal(await arabicFirst(core(null, "eng")), true);
+    assert.deepEqual(sent, [{ subtitlesLanguage: "ara", secondarySubtitlesLanguage: "eng", volume: 50 }]);
+    assert.equal(await arabicFirst(core(null, "eng")), false, "English was chosen after that");
+    assert.equal(await arabicFirst(core("one", null, { secondarySubtitlesLanguage: "fre" })), true);
+    assert.equal(sent[1].secondarySubtitlesLanguage, "fre");
+    assert.equal(await arabicFirst(core("two", "fre")), false, "French was chosen before");
+    assert.equal(sent.length, 2);
 });

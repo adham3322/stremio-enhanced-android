@@ -5,7 +5,8 @@ import { boot, call, on } from "./native";
 import { onDraw } from "./page";
 import { inPlayer, playerBox } from "./player";
 import { onPrefs, prefs, session, setCompare, setPref, type PlayerPrefs } from "./host/prefs";
-import { COMPARE, LEVELS, LIMITS, SHARPNESS, TARGETS, YOUTUBE, doneTo, explain, labelOf, type Choice, type Now } from "./upscalerText";
+import { COMPARE, LEVELS, LIMITS, SHARPNESS, SPEECH, SYNC, TARGETS, YOUTUBE, doneTo, explain, labelOf, type Choice, type Now } from "./upscalerText";
+import { subtitleStatus } from "./subtitleSync";
 import { explainYoutube, youtubeFrame, youtubeSends } from "./youtube";
 
 const ID = "enhanced-upscaler";
@@ -39,7 +40,7 @@ function choices<T>(label: string, key: string, all: Array<Choice<T>>, now: () =
     out.append(name, list);
     return out;
 }
-const row = <K extends "upscaler" | "upscaleTo" | "upscalerExact" | "sharpness" | "youtubeQuality">(label: string, key: K, all: Array<Choice<PlayerPrefs[K]>>, idle?: () => boolean) =>
+const row = <K extends "upscaler" | "upscaleTo" | "upscalerExact" | "sharpness" | "youtubeQuality" | "speech" | "subtitleSync">(label: string, key: K, all: Array<Choice<PlayerPrefs[K]>>, idle?: () => boolean) =>
     choices(label, key, all, () => prefs[key], (value) => setPref(key, value), idle);
 
 function closePanel() {
@@ -56,7 +57,7 @@ function openPanel() {
     made.className = "enhanced-upscaler-menu-layer";
     const title = document.createElement("h3"), now = document.createElement("p"), close = document.createElement("button");
     const youtube = !!youtubeFrame(), off = () => prefs.upscaler === "off", nothing = () => off() && !prefs.sharpness;
-    title.textContent = youtube ? "YouTube quality" : "Upscaler";
+    title.textContent = youtube ? "YouTube quality" : "Picture, sound, subtitles";
     now.style.whiteSpace = "pre-line";
     close.type = "button";
     close.className = "enhanced-dismiss-button";
@@ -64,7 +65,7 @@ function openPanel() {
     close.innerHTML = CLOSE;
     close.addEventListener("click", closePanel);
     made.append(title, now, ...youtube ? [row("Ask YouTube for", "youtubeQuality", YOUTUBE)] : [
-        row("Method", "upscaler", LEVELS), row("Sharpness", "sharpness", SHARPNESS), row("Upscale to", "upscaleTo", TARGETS, off), row("Automatic limits", "upscalerExact", LIMITS, nothing),
+        row("Upscaler", "upscaler", LEVELS), row("Sharpness", "sharpness", SHARPNESS), row("Clear speech", "speech", SPEECH), row("Line up subtitles", "subtitleSync", SYNC), row("Upscale to", "upscaleTo", TARGETS, off), row("Automatic limits", "upscalerExact", LIMITS, nothing),
         choices("Compare", "compare", COMPARE, () => session.compare, (value) => { setCompare(value); if (value) closePanel(); }, nothing),
     ], close);
     // a press in here isn't one on the film
@@ -73,7 +74,7 @@ function openPanel() {
     box.append(made);
     const say = (lines: string[]) => { if (panel === made) now.textContent = lines.join("\n"); };
     const ask = () => youtube ? say(explainYoutube(youtubeSends(), prefs.youtubeQuality))
-        : void call<Now>("mpv.upscaler.state").then((s) => say(explain(s, prefs, boot.app.device === "tv")), () => {});
+        : void call<Now>("mpv.upscaler.state").then((s) => say([...explain(s, prefs, boot.app.device === "tv"), subtitleStatus() ?? ""].filter(Boolean)), () => {});
     ask();
     asking = setInterval(() => made.isConnected ? ask() : closePanel(), 1000);
 }

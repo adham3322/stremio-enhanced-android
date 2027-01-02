@@ -62,9 +62,12 @@ android {
     splits { abi { isEnable = true; reset(); include(*abis); isUniversalApk = false } }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }
     sourceSets["main"].jniLibs.directories.add("${layout.buildDirectory.get()}/node/bin")
+    // scripts/avfilter.sh makes it. Without it Clear speech isn't there, and everything else is
+    sourceSets["main"].jniLibs.directories.add("${layout.buildDirectory.get()}/avfilter")
     sourceSets["main"].assets.directories.add("${layout.buildDirectory.get()}/licenses")
     // use libmpv's copy of the C++ library: an older one crashes the app
-    packaging { jniLibs { useLegacyPackaging = true } }
+    // and our own libavfilter: the project's files come first
+    packaging { jniLibs { useLegacyPackaging = true; pickFirsts.add("**/libavfilter.so") } }
     buildFeatures { buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     lint { abortOnError = true; warningsAsErrors = false }

@@ -16,7 +16,7 @@ on:
       script:
         description: Which emulator test
         type: choice
-        options: [play, update, youtube, pixels, pixels-tv, pixels-4k]
+        options: [play, subtitles, update, youtube, pixels, pixels-tv, pixels-4k]
         default: play
 permissions:
   contents: read
@@ -25,7 +25,7 @@ concurrency:
   group: upscaler-${{ github.ref }}-${{ inputs.script || 'play' }}-${{ inputs.from_run }}
   cancel-in-progress: true
 env:
-  VERSION: 0.3.7-upscaler.6
+  VERSION: 0.3.7-upscaler.7
 
 jobs:
   build:
@@ -49,6 +49,14 @@ jobs:
           cache-provider: basic
       - run: npm ci && npm run check && npm test
         working-directory: web
+      # the filters behind Clear speech: libmpv comes without any
+      - uses: actions/cache@v4
+        with:
+          path: app/build/avfilter
+          key: avfilter-${{ hashFiles('scripts/avfilter.sh') }}
+        id: avfilter
+      - if: steps.avfilter.outputs.cache-hit != 'true'
+        run: sudo apt-get install -yq nasm && ANDROID_NDK_ROOT="$ANDROID_NDK_LATEST_HOME" scripts/avfilter.sh && rm -rf app/build/ffmpeg
       # Phones refuse an update signed with another key, so it's always the one in signing/key.enc (signing-key.yml made it).
       # Without it this makes one for this build only, and the app has to be removed before another version goes on.
       - name: Signing key
@@ -63,6 +71,11 @@ jobs:
           fi
       - name: Unit tests, lint and signed APKs
         run: SIGNING_PROPERTIES="$RUNNER_TEMP/signing.properties" ANDROID_NDK_ROOT="$ANDROID_NDK_LATEST_HOME" scripts/release.sh "$VERSION"
+      - name: The filters are in there
+        run: |
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            unzip -p dist/*-"$abi".apk "lib/$abi/libavfilter.so" | strings -n 3 | grep -qx dialoguenhance || { echo "::error::$abi has libmpv's own libavfilter"; exit 1; }
+          done
       - name: Who signed them
         run: for f in dist/*.apk; do echo "$f"; "$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner" verify --print-certs "$f" | grep -E "certificate (DN|SHA-256)"; done
       - name: A test build for the emulator
@@ -78,7 +91,11 @@ jobs:
     needs: build
     if: ${{ !cancelled() && (needs.build.result == 'success' || inputs.from_run) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 26
+    timeout-minutes: 32
+    strategy:
+      fail-fast: false
+      matrix:
+        script: ${{ fromJSON(inputs.from_run && format('["{0}"]', inputs.script) || '["play", "subtitles"]') }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
@@ -102,12 +119,12 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          emulator-options: ${{ (inputs.script == 'pixels-tv' || inputs.script == 'pixels-4k') && '-skin 3840x2160' || '' }} -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: ${{ (matrix.script == 'pixels-tv' || matrix.script == 'pixels-4k') && '-skin 3840x2160' || '' }} -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: ${{ inputs.script == 'pixels-tv' && 'TV=1' || inputs.script == 'pixels-4k' && 'ONLY=720' || '' }} node test-device/${{ startsWith(inputs.script, 'pixels') && 'pixels' || inputs.script || 'play' }}.mjs emulator/test.apk results
+          script: ${{ matrix.script == 'pixels-tv' && 'TV=1' || matrix.script == 'pixels-4k' && 'ONLY=720' || '' }} node test-device/${{ startsWith(matrix.script, 'pixels') && 'pixels' || matrix.script }}.mjs emulator/test.apk results
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: emulator-results, path: results/ }
+        with: { name: 'emulator-results-${{ matrix.script }}', path: results/ }
 
   publish:
     needs: [build, emulator]

@@ -265,4 +265,76 @@ class AppTest {
         }
         assertThrows(IllegalStateException::class.java) { Upscaler.split("//!HOOK LUMA") }
     }
+
+    /** Lines as in a film: every one of another length, with pauses between them. */
+    private fun someLines(seconds: Int): Lines {
+        val dice = java.util.Random(4); val starts = mutableListOf<Double>(); val ends = mutableListOf<Double>()
+        var t = 5.0
+        while (t < seconds) { starts += t; ends += t + 0.8 + 3 * dice.nextDouble(); t = ends.last() + 0.2 + 5 * dice.nextDouble() * dice.nextDouble() }
+        return Lines(starts.toDoubleArray(), ends.toDoubleArray())
+    }
+    /** What the detector would say from second [from] on if the lines were said at those times: mostly sure, and sometimes wrong. */
+    private fun voices(lines: Lines, real: Timing, from: Double, seconds: Int): FloatArray {
+        val dice = java.util.Random(9)
+        return FloatArray(seconds * SubtitleMatch.GRID) { i ->
+            val t = from + i / SubtitleMatch.GRID.toDouble()
+            val talks = (0 until lines.size).any { t >= real.of(lines.starts[it]) && t < real.of(lines.ends[it]) }
+            (if (talks) 0.6f + 0.4f * dice.nextFloat() else 0.35f * dice.nextFloat()).let { if (i / 30 % 11 == 3) 0.5f else it }
+        }
+    }
+
+    @Test fun subtitlesAreFoundInTheFilm() {
+        val lines = someLines(3000)
+        for (real in listOf(Timing(1.0, 0.0), Timing(1.0, -41.3), Timing(1.0, 73.6), Timing(25 / 23.976, 2.0), Timing(23.976 / 25, -8.0))) for (from in listOf(120.0, 1500.0)) {
+            // at another speed, far into the film, the lines have moved a lot: what counts is where they are here
+            val found = SubtitleMatch.find(voices(lines, real, from, 120), from, lines)!!
+            assertEquals("$real at $from", real.speed, found.speed, 0.001)
+            assertEquals("$real at $from", real.of((from - real.shift) / real.speed), found.of((from - real.shift) / real.speed), 0.25)
+            assertTrue("$real: $found", found.lead > 0.22f)
+        }
+    }
+
+    @Test fun anAnswerHasToBeSure() {
+        val lines = someLines(3000); val real = Timing(1.0, 12.5)
+        fun ask(judge: SubtitleJudge, voice: FloatArray, from: Double) = listOf(60, 90, 120, 150, 180).firstNotNullOfOrNull { judge.next(voice.copyOf(it * SubtitleMatch.GRID), from) }
+        assertEquals(12.5, ask(SubtitleJudge(lines), voices(lines, real, 600.0, 180), 600.0)!!.shift, 0.2)
+        // another film's subtitles, music, and silence
+        val other = java.util.Random(77)
+        var level = 0f
+        val music = FloatArray(180 * SubtitleMatch.GRID) { if (it % 40 == 0) level = other.nextFloat(); level }
+        assertNull(ask(SubtitleJudge(lines), music, 600.0))
+        assertNull(ask(SubtitleJudge(lines), FloatArray(180 * SubtitleMatch.GRID), 600.0))
+        // later on it's looked for close to where it was
+        assertEquals(12.5, ask(SubtitleJudge(lines, Timing(1.0, 9.0)), voices(lines, real, 1200.0, 180), 1200.0)!!.shift, 0.2)
+        assertNull("nobody talks about a few lines", SubtitleMatch.find(FloatArray(60 * SubtitleMatch.GRID), 0.0, Lines(doubleArrayOf(1.0), doubleArrayOf(2.0))))
+    }
+
+    @Test fun theDetectorReadsItsWeights() {
+        val detector = SpeechDetector(File("src/main/assets/speech/silero-vad.safetensors").readBytes())
+        // what the original says about the same sounds (silero_vad.onnx, run by onnxruntime)
+        val silence = FloatArray(20) { detector.next(ShortArray(SpeechDetector.CHUNK)) }
+        assertTrue("silence: ${silence.last()}", silence.all { it < 0.1f })
+        detector.reset()
+        val tone = FloatArray(20) { n -> detector.next(ShortArray(SpeechDetector.CHUNK) { i -> (8000 * kotlin.math.sin(2 * Math.PI * 440 * (n * SpeechDetector.CHUNK + i) / SpeechDetector.RATE)).toInt().toShort() }) }
+        assertTrue("a tone: ${tone.toList()}", tone.drop(3).all { it < 0.3f })
+        // one answer every 32 ms becomes one every 40
+        val grid = SubtitleMatch.grid(FloatArray(125) { it.toFloat() }, 125)
+        assertEquals(100, grid.size)
+        assertEquals(1.25f * 40 - 0.5f, grid[40], 0.01f)
+    }
+
+    @Test fun clearSpeechFitsTheSound() {
+        assertEquals("", ClearSpeech.OFF.filter(2, "/x"))
+        for (level in ClearSpeech.entries.drop(1)) for ((channels, out) in mapOf(1 to "amix=", 2 to "pan=stereo|", 6 to "pan=5.1|", 8 to "pan=5.1|", 4 to "pan=stereo|")) {
+            val made = level.filter(channels, "/data/user/0/app/files/rnnoise.rnnn")
+            assertTrue(made, out in made && made.startsWith("lavfi=[") && made.endsWith("/TB]") && "arnndn=m=/data/user/0/app/files/rnnoise.rnnn" in made)
+            assertEquals(made, channels in listOf(2, 4), "dialoguenhance" in made)
+            assertEquals(made, level == ClearSpeech.HIGH, "acompressor" in made)
+        }
+        // the filters it asks for are the ones that are built
+        val built = Regex("FILTERS=(.*)").find(File("../scripts/avfilter.sh").readText())!!.groupValues[1].split(",").toSet()
+        val used = ClearSpeech.entries.flatMap { l -> listOf(1, 2, 6).flatMap { Regex("""(?:^lavfi=\[|[,;\]])([a-z]+)=""").findAll(l.filter(it, "x")).map { m -> m.groupValues[1] } } }.toSet() + "asplit"
+        assertTrue("$used", used.size > 8 && built.containsAll(used))
+        assertThrows(IllegalArgumentException::class.java) { ClearSpeech.of(4) }
+    }
 }

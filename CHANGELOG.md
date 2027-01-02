@@ -2,6 +2,14 @@
 
 All notable changes to this project are listed here. Versions follow [SemVer](https://semver.org); the release notes on GitHub carry the details.
 
+## 0.3.7-upscaler.7 (2027-01-02)
+
+Added:
+
+- Subtitles from addons are put in time with the film. The app listens to a minute or two of it, finds where people talk, and moves the lines there, also in files made for another speed. Stremio's menu then has the file "in time" and the one as it came. It can be turned off in the player's panel.
+- Clear speech: brings voices forward and turns music and effects down. Low, Medium or High in the player's panel. It's off until you choose it.
+- Subtitles start in Arabic, and in English where there are none. Another language chosen in Stremio's settings stays.
+
 ## 0.3.7-upscaler.6 (2027-01-02)
 
 Added:
