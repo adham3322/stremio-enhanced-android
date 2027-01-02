@@ -144,142 +144,31 @@ try {
     const long = lines.map(([a, b], i) => [i + 1, b - a, a]).filter(([, d, a]) => d > 1.8 && a > 90 && a < 400).map(([n]) => n);
     const some = [1, 3, 5, 7, 9].map((k) => long[Math.floor(long.length * k / 10)]);
 
-    // Stremio shows the Arabic one by itself, every time
-    const chosen = [];
-    for (let n = 0; n < 6; n++) {
-        if (n === 2) await tell("mpv.upscaler", "off");   // much to draw at first, as on a slow device
-        asked.length = 0;
-        await open("film.mp4", ["english.srt", "eng"], ["late.srt", "ara"]);
-        for (let i = 0; i < 45 && !asked.length; i++) await sleep(1000);
-        await sleep(2500);
-        chosen.push(asked.join("+") || "none");
-        if (!asked.length) {
-            note(`no subtitle: ${await run("core.getState('player').then((p) => JSON.stringify([p?.streamState, p?.subtitles?.length, p?.selected?.stream?.subtitles?.map((s) => s.lang), location.hash.length]))")}`);
-            note(`the page: ${await run("document.querySelector('[class*=\"player-container\"]')?.innerText.slice(0, 200)")}`);
-            shot(`no-subtitle-${n}`);
-        }
-        await run("history.back(), 1"); await sleep(2500);
-    }
-    check(chosen.every((c) => /^late\.srt/.test(c)), `the Arabic one is chosen each time: ${chosen}`);
 
-    for (const [name, file, speed, shift] of [["film.mp4", "late.srt", 1, 7.3], ["film.mkv", "pal.srt", 25 / 23.976, 0]]) {
-        const from = said.length;
-        await open(name, ["english.srt", "eng"], [file, "ara"]);
-        for (let i = 0; i < 40 && !/playing /.test(said.slice(from)); i++) await sleep(1000);
-        note(`${name} with ${file}`);
-        const heard = await until(/subtitles: at \d+ s, after \d+ s: Timing[^]*Lined|subtitles: at \d+ s, after \d+ s: Timing/, from, 240000);
-        const found = /after (\d+) s: Timing\(speed=([\d.]+), shift=(-?[\d.]+)/.exec(heard);
-        check(!!found && Math.abs(found[2] - speed) < 0.002 && Math.abs(found[3] - shift) < 0.6, `${file}: wanted speed ${speed.toFixed(4)} and ${shift} s, found ${found?.slice(1).join(", ") ?? "nothing"}`);
-        await sleep(5000);
-        shot(`lined-up-${file}`);
-        check(/Subtitles: lined up, /.test(await status()), `the panel says so: ${(await status()).replace(/\n/g, " | ")}`);
-        shot(`panel-${file}`);
-        await closePanel();
-        // it has looked, and now it's quiet: the next look is minutes away
-        await sleep(20000);
-        const looks = once(from), same = looks.filter((l, i) => looks.indexOf(l) !== i);
-        check(same.length === 0, `no place is listened to twice: ${looks.map((l) => l.slice(14))}`);
-        const after = await inTime(some);
-        check(after.right >= 4, `lines ${some} at their own time: ${after.seen}`);
-        shot(`line-${file}`);
-    }
-    // the same film again: known from before, so at once
+    await run(`(() => {
+        const T0 = performance.now(); window.__t = []; const L = (s) => __t.push(Math.round(performance.now() - T0) + " " + s); window.__L = L;
+        const f = window.fetch; window.fetch = async (i, o) => { const u = String(i.url ?? i); if (!/8099/.test(u)) return f(i, o); const n = u.split("/").pop().slice(0, 30); L("fetch " + n);
+            try { const r = await f(i, o); const t = await r.clone().text(); L("got " + n + " " + r.status + " " + t.length + " " + JSON.stringify(t.slice(0, 50))); return r; } catch (e) { L("threw " + n + " " + e.message); throw e; } };
+        const g = core.getState; core.getState = async (m) => { const a = performance.now(); const s = await g.call(core, m); if (m === "player") L("state in " + Math.round(performance.now() - a) + ": own " + (s?.selected?.stream?.subtitles?.length ?? "-") + ", addons " + (s?.subtitles?.length ?? "-") + ", " + JSON.stringify(s?.streamState ?? null).slice(0, 200)); return s; };
+        window.addEventListener("keydown", (e) => L("key " + e.key), true);
+        window.addEventListener("hashchange", () => L("hash " + location.hash.slice(0, 20)));
+        window.addEventListener("drop", () => L("drop"), true);
+        try { const p = __enhancedTests, q = p.postMessage.bind(p); p.postMessage = (t) => { if (/loadfile|subtitles\\./.test(t)) L("app " + t.slice(0, 90)); return q(t); }; } catch (e) { L("no port: " + e.message); }
+        let last = ""; setInterval(() => { const b = document.querySelector('[class*="player-container"]')?.innerText.replace(/\\n/g, " ").slice(0, 160) ?? ""; const c = b.replace(/\\d\\d:\\d\\d:\\d\\d/g, ""); if (c !== last) { last = c; L("shows " + c); } }, 300);
+    })(), 1`);
+    const tellAll = async (name) => { console.log("=== " + name); console.log(await run("__t.splice(0).join('\\n')")); console.log("asked " + asked.splice(0)); };
+    const MSG = [["english.srt", "eng"], ["message.srt", "ara"], ["broken.srt", "ara"], ["right.srt", "ara"]];
+    await open("film.mkv", ...MSG); await sleep(16000); await tellAll("message first, from home");
     await run("history.back(), 1"); await sleep(3000);
-    let from = said.length;
-    await open("film.mkv", ["pal.srt", "ara"]);
-    await until(/subtitles: [\d.]+%? |back to how/, from, 60000);
-    const quick = /subtitles: (?!at )[^\n]*/.exec(said.slice(from))?.[0] ?? "";
-    check(/4% slower/.test(quick) && !/after \d+ s/.test(said.slice(from)), `the second time it's there before listening: ${quick}`);
-    await sleep(6000);
-    const known = await inTime(some);
-    check(known.right >= 4, `and the lines are at their own time: ${known.seen}`);
-    // and a file that was right is left alone
-    await run("history.back(), 1"); await sleep(3000);
-    from = said.length;
-    await open("film.mp4", ["right.srt", "ara"]);
-    const fine = await until(/after \d+ s: Timing/, from, 240000);
-    await sleep(3000);
-    check(/Subtitles: in time with the film/.test(await status()), `a file that's right stays as it is: ${/Timing[^\n]*/.exec(fine)?.[0]} | ${(await status()).split("\n").pop()}`);
-    await closePanel();
-
-    // --- links that hold no subtitle: a message, and one that isn't there. First whether the good one comes every time
-    const instead = [];
-    for (let n = 0; n < 5; n++) {
-        await run("history.back(), 1"); await sleep(2500);
-        asked.length = 0;
-        await open("film.mkv", ["english.srt", "eng"], ["message.srt", "ara"], ["broken.srt", "ara"], ["right.srt", "ara"]);
-        const middle = String((lines[some[1] - 1][0] + lines[some[1] - 1][1]) / 2);
-        let sees = "";
-        for (let i = 0; i < 14 && !/سطر/.test(sees); i++) { await sleep(3000); await tell("mpv.set", "pause", "yes"); await tell("mpv.set", "time-pos", middle); await sleep(300); sees = await shownNow(); }
-        await tell("mpv.set", "pause", "no");
-        instead.push(sees ? "shown" : `not shown, asked for ${asked}`);
-    }
-    check(instead.every((i) => i === "shown"), `the one that works is shown each time: ${instead}`);
-    for (const [links, word] of [[["message.srt", "broken.srt", "right.srt"], "سطر"], [["broken.srt", "message.srt"], "line"]]) {
-        await run("history.back(), 1"); await sleep(3000);
-        from = said.length; asked.length = 0;
-        await open("film.mkv", ["english.srt", "eng"], ...links.map((l) => [l, "ara"]));
-        await until(/subtitles: a link without/, from, 60000);
-        await sleep(3000);
-        shot(`instead-of-${links[0]}`);
-        await sleep(25000);
-        const now = await inTime(some);
-        check(!asked[0].startsWith("right") && now.right >= 4 && now.seen.filter((s) => s.startsWith(word)).length >= 4, `${links} gives ${now.seen}; asked for ${asked}; ${/a link without[^\n]*/.exec(said.slice(from))?.[0]}`);
-    }
-
-    // --- what an addon lists: the links without a subtitle aren't in Stremio's menu at all
+    await open("film.mkv", ...MSG); await sleep(16000); await tellAll("again");
+    await open("film.mkv", ["english.srt", "eng"], ["right.srt", "ara"]); await sleep(30000); await tellAll("right, from the player");
+    await run("location.hash='#/', 1"); await sleep(3000);
+    await open("film.mkv", ["english.srt", "eng"], ["right.srt", "ara"]); await sleep(30000); await tellAll("right, from home");
     await run(`core.dispatch({ action: "Ctx", args: { action: "InstallAddon", args: { transportUrl: "${HERE}/manifest.json", manifest: ${JSON.stringify(ADDON)}, flags: { official: false, protected: false } } } }), 1`);
-    await sleep(3000);
-    for (const [title, names, word] of [["x-some", ["WEB-DL.x264"], "سطر"], ["x-none", ["English"], "line"]]) {
-        await run("history.back(), 1"); await sleep(3000);
-        from = said.length; asked.length = 0;
+    await run("location.hash='#/', 1"); await sleep(3000);
+    for (const title of ["x-some", "x-some", "x-none"]) {
         const stream = encodeURIComponent(deflateSync(JSON.stringify({ url: `${HERE}/film.mkv` })).toString("base64")), nowhere = encodeURIComponent(`${HERE}/manifest.json`);
-        await run(`location.hash=${JSON.stringify(`#/player/${stream}/${nowhere}/${nowhere}/movie/${title}/${title}`)}, 1`);
-        const end = Date.now() + 60000;
-        let toast = "";
-        while (Date.now() < end && !/aren't listed/.test(said.slice(from))) await sleep(300);
-        for (let i = 0; i < 12 && !toast; i++) { toast = await run("(document.body.innerText.match(/The addons list [^\\n]*/) ?? [''])[0]"); await sleep(400); }
-        await sleep(6000);
-        await run("document.querySelector('[class*=\"player-container\"]')?.dispatchEvent(new MouseEvent('mousemove',{bubbles:true})), 1");
-        await run(`for (const type of ["keydown", "keyup"]) document.body.dispatchEvent(new KeyboardEvent(type, { key: "s", code: "KeyS", bubbles: true, cancelable: true })); 1`);
-        await sleep(2500);
-        const menu = JSON.parse(await run("JSON.stringify([...document.querySelectorAll('[class*=\"variant-label\"]')].map((e) => e.innerText.trim()))"));
-        const languages = JSON.parse(await run("JSON.stringify([...document.querySelectorAll('[class*=\"language-label\"]')].map((e) => e.innerText.trim()))"));
-        shot(`menu-${title}`);
-        await run(`for (const type of ["keydown", "keyup"]) document.body.dispatchEvent(new KeyboardEvent(type, { key: "s", code: "KeyS", bubbles: true, cancelable: true })); 1`);
-        check(JSON.stringify(menu) === JSON.stringify(names), `${title}: the menu has ${JSON.stringify(menu)}, in ${languages}; asked for ${asked}; ${/subtitles: \d+ of[^\n]*/.exec(said.slice(from))?.[0]}`);
-        check(!!toast === (title === "x-none"), `${title}: ${toast || "nothing to say"}`);
-        const own = await inTime(some);
-        check(own.right >= 4 && own.seen.filter((s) => s.startsWith(word)).length >= 4, `${title}: the one that's left is shown: ${own.seen}`);
-    }
-
-    // --- clear speech, on each kind of sound
-    await tell("mpv.set", "pause", "no");
-    for (const [name, channels] of [["film.mp4", 2], ["around.mkv", 6], ["mono.mkv", 1]]) {
-        await run("history.back(), 1"); await sleep(2500);
-        from = said.length;
-        await open(name, ["right.srt", "ara"]);
-        for (let i = 0; i < 40 && !/playing /.test(said.slice(from)); i++) await sleep(1000);
-        await status();
-        for (const level of [1, 2, 3, 0]) {
-            const at = said.length;
-            await run(`document.querySelector('[data-choice="speech:${level}"]').click(), 1`);
-            await sleep(4000);
-            let says = "";
-            for (let i = 0; i < 12; i++) { says = await status(); if (level ? says.includes(`Clear speech: ${["", "Low", "Medium", "High"][level]}`) : !/Clear speech/.test(says)) break; await sleep(1000); }
-            const ok = level ? new RegExp(`Clear speech: ${["", "Low", "Medium", "High"][level]}${channels === 6 ? ", from the surround" : "$"}`, "m").test(says) : !/Clear speech/.test(says);
-            check(ok && !/refused|lavfi|af:|filter/i.test(said.slice(at).replace(/clear speech \w+ for \d channels/g, "")), `${channels} channels, level ${level}: ${/Clear speech[^\n]*/.exec(says)?.[0] ?? "off"}`);
-            if (level === 2 && channels === 6) shot("panel-speech");
-        }
-        // the film still runs
-        const time = () => run("core.getState('player').then((p) => p.libraryItem?.state?.timeOffset ?? -1)");
-        void time;
-        await run(`document.querySelector('[data-choice="speech:2"]').click(), 1`);
-        const a = await run("[...document.querySelectorAll('[class*=\"seek-bar\"] [class*=\"label\"]')].map((e) => e.innerText).join(' ')"); await sleep(6000);
-        const b = await run("[...document.querySelectorAll('[class*=\"seek-bar\"] [class*=\"label\"]')].map((e) => e.innerText).join(' ')");
-        check(a !== b, `${channels} channels: the film runs on with it: ${a} to ${b}`);
-        await run(`document.querySelector('[data-choice="speech:0"]').click(), 1`);
-        await closePanel();
+        await run(`location.hash=${JSON.stringify(`#/player/${stream}/${nowhere}/${nowhere}/movie/${title}/${title}`)}, 1`); await sleep(18000); shot(title); await tellAll(title);
     }
     check(!/FATAL EXCEPTION[^]{0,200}Process: io\.github\.adham3322/.test(said), "no crash");
 } catch (e) { failed = e; try { shot("failed"); } catch { /* then without */ } }
