@@ -127,8 +127,9 @@ class SubtitleJudge(private val lines: Lines, private val near: Timing? = null) 
         val here = (from + seconds / 2.0 - t.shift) / t.speed
         val again = before?.let { abs(it.of(here) - t.of(here)) < 0.6 } == true
         before = t.takeIf { it.lead >= 0.05f && it.score > 0.25f }
-        if (t.score <= 0.3f) return null
+        // two or three lines fit many places
+        if (t.score <= 0.3f || lines.between((from - t.shift) / t.speed, (from + seconds - t.shift) / t.speed) < FEW) return null
         return t.takeIf { it.lead >= SURE || again && it.lead >= if (seconds < 90) 0.12f else 0.08f }
     }
-    private companion object { const val SURE = 0.22f }
+    private companion object { const val SURE = 0.22f; const val FEW = 8 }
 }

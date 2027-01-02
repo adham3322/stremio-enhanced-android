@@ -231,7 +231,7 @@ try {
     // --- what an addon lists: the links without a subtitle aren't in Stremio's menu at all
     await run(`core.dispatch({ action: "Ctx", args: { action: "InstallAddon", args: { transportUrl: "${HERE}/manifest.json", manifest: ${JSON.stringify(ADDON)}, flags: { official: false, protected: false } } } }), 1`);
     await sleep(3000);
-    for (const [title, names, word] of [["x-some", ["WEB-DL.x264"], "سطر"], ["x-none", ["English"], "line"]]) {
+    for (const [title, names, word] of [["x-some", ["WEB-DL.x264 · Test subtitles"], "سطر"], ["x-none", ["Test subtitles"], "line"]]) {
         await run("history.back(), 1"); await sleep(3000);
         from = said.length; asked.length = 0;
         const stream = encodeURIComponent(deflateSync(JSON.stringify({ url: `${HERE}/film.mkv` })).toString("base64")), nowhere = encodeURIComponent(`${HERE}/manifest.json`);
@@ -244,7 +244,7 @@ try {
         await run("document.querySelector('[class*=\"player-container\"]')?.dispatchEvent(new MouseEvent('mousemove',{bubbles:true})), 1");
         await run(`for (const type of ["keydown", "keyup"]) document.body.dispatchEvent(new KeyboardEvent(type, { key: "s", code: "KeyS", bubbles: true, cancelable: true })); 1`);
         await sleep(2500);
-        const menu = JSON.parse(await run("JSON.stringify([...document.querySelectorAll('[class*=\"variant-label\"]')].map((e) => e.innerText.trim()))"));
+        const menu = JSON.parse(await run("JSON.stringify([...document.querySelectorAll('[class*=\"variant-source\"]')].map((e) => e.innerText.trim()))"));
         const languages = JSON.parse(await run("JSON.stringify([...document.querySelectorAll('[class*=\"language-label\"]')].map((e) => e.innerText.trim()))"));
         shot(`menu-${title}`);
         await run(`for (const type of ["keydown", "keyup"]) document.body.dispatchEvent(new KeyboardEvent(type, { key: "s", code: "KeyS", bubbles: true, cancelable: true })); 1`);

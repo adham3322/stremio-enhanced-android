@@ -16,6 +16,9 @@ const FILE = ROOT + "subtitle-links.json", KEPT = 2000, DAY = 86_400_000, DAYS =
 const AT_ONCE = 4, MOST = 80, EACH = 8000, WAIT = 8000;   // ms
 const OFFICIAL = /(^|\.)strem\.io$/;   // Stremio's own subtitles: always files
 
+// when Stremio's menu is a sheet or a side panel (its Player.js)
+const PHONE = ["(orientation: portrait) and (max-width: 640px)", "(orientation: landscape) and (max-width: 1000px) and (max-height: 500px)"];
+
 const verdicts = new Map<string, Verdict>(), unsure = new Set<string>();   // unsure: no answer, so listed, and asked again next time
 let texts = new Map<string, { text: string; language: string }>();
 let queue: any[] = [], asked = new Set<string>(), opened = 0, running = 0, busy = false;   // busy: an addon asked not to be asked any more
@@ -125,7 +128,13 @@ export function tidy(state: any): any {
     const unnamed = (t: any) => !t.label || /^https?:/.test(t.label);
     const list = all.filter((t) => { const v = verdicts.get(full(t.url)); return v ? v.ok && (shown || isOfficial(t)) : !full(t.url); })
         .map((t) => { const name = unnamed(t) && verdicts.get(full(t.url))?.name; return name ? { ...t, label: name, named: true } : t; });
-    const sorted = byLikeness(list, state.selected?.stream).map(({ named, ...t }) => named ? { ...t, label: shortName(t.label) } : t);
+    // on a phone Stremio's menu only shows where a subtitle is from, so there the name goes with that
+    const narrow = PHONE.some((q) => window.matchMedia?.(q).matches);
+    const sorted = byLikeness(list, state.selected?.stream).map(({ named, ...t }) => {
+        if (!named) return t;
+        const label = shortName(t.label);
+        return { ...t, label, ...(narrow && t.origin && { origin: `${label} · ${t.origin}` }) };
+    });
     last = { key: `${key} ${version} ${shown}`, list: sorted };
     if (!running && !queue.length && shown && !told) void report(all, list);
     return { ...state, subtitles: sorted };

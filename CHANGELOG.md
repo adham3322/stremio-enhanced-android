@@ -10,6 +10,7 @@ Fixed:
 - Most subtitles disappeared after ten seconds: the app thought that Stremio had chosen none, and pressed the key that turns them off.
 - Most subtitles were not put in time with the film: only files in old alphabets were.
 - From one episode to the next, the old one's subtitles could stay for a moment.
+- Two or three lines are no longer enough to move a subtitle: at the quiet start of a film that could go wrong.
 - If all links in your language are empty, it says so and your second language is used.
 
 Added:

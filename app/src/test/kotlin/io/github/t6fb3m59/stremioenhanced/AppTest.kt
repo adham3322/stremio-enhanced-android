@@ -304,6 +304,12 @@ class AppTest {
         val music = FloatArray(180 * SubtitleMatch.GRID) { if (it % 40 == 0) level = other.nextFloat(); level }
         assertNull(ask(SubtitleJudge(lines), music, 600.0))
         assertNull(ask(SubtitleJudge(lines), FloatArray(180 * SubtitleMatch.GRID), 600.0))
+        // two lines fit many places, however well
+        val late = (0 until lines.size).filter { it in 8..9 || lines.starts[it] > 62 }
+        val two = Lines(late.map { lines.starts[it] }.toDoubleArray(), late.map { lines.ends[it] }.toDoubleArray())
+        assertEquals(2, two.between(0.0, 60.0))
+        assertNull(SubtitleJudge(two).next(voices(two, Timing(1.0, 0.0), 0.0, 60), 0.0))
+        assertEquals(0.0, ask(SubtitleJudge(two), voices(two, Timing(1.0, 0.0), 0.0, 180), 0.0)!!.shift, 0.3)
         // later on it's looked for close to where it was
         assertEquals(12.5, ask(SubtitleJudge(lines, Timing(1.0, 9.0)), voices(lines, real, 1200.0, 180), 1200.0)!!.shift, 0.2)
         assertNull("nobody talks about a few lines", SubtitleMatch.find(FloatArray(60 * SubtitleMatch.GRID), 0.0, Lines(doubleArrayOf(1.0), doubleArrayOf(2.0))))

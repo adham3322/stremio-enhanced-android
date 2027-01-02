@@ -194,11 +194,19 @@ test("links without a subtitle never reach the menu", async () => {
     assert.deepEqual([...asked].sort(), ["bluray", "english", "gone", "none", "none2", "plain", "web"]);
     assert.ok(asked.indexOf("english") === asked.length - 1, `Arabic first: ${asked}`);
     assert.equal(state.subtitles.length, 8, "Stremio's own list stays as it was");
+    const before = state.subtitles;
     // the one that's chosen is there already
     asked.length = 0;
     assert.match(await (await window.fetch(at("web"))).text(), /web 30/);
     assert.match(await (await window.fetch(through(at("bluray")))).text(), /bluray 30/);
     assert.deepEqual(asked, []);
+
+    // a phone's menu only has the place they're from
+    globalThis.matchMedia = (q) => ({ matches: q.includes("landscape") });
+    go("#/player/phone"); state.subtitles = [one("web", "ara", { origin: "SubDL" }), one("plain", "ara", { origin: "SubDL" })];
+    assert.deepEqual(m.tidy(state).subtitles.map((t) => t.origin), ["WEB-DL.GRP · SubDL", "SubDL"]);
+    delete globalThis.matchMedia;
+    go("#/player/x"); state.subtitles = before; assert.equal(menu().length, 5);
 
     // the next episode: Stremio keeps the old one's list for a while
     state.selected = { ...state.selected, subtitlesPath: { id: "x:1:2" } };
