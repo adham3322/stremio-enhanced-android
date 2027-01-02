@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { load } from "./bundle.mjs";
 
-const { arabicFirst, expectedAway, keepServerAddress, useOwnServer } = await load("host/core.ts");
+const { arabicFirst, calm, expectedAway, keepServerAddress, useOwnServer } = await load("host/core.ts");
 const server = (o) => keepServerAddress({ getState: async (model) => ({ model, selected: { transportUrl: "http://127.0.0.1:11480/" }, baseUrl: null, ...o }) });
 
 test("direct links get an address while the server is off", async () => {
@@ -12,6 +12,15 @@ test("direct links get an address while the server is off", async () => {
     assert.equal((await server({ settings: { type: "Ready" }, baseUrl: "http://192.0.2.1:11480/", selected: { transportUrl: "http://192.0.2.1:11480/" } }).getState("streaming_server")).baseUrl, "http://192.0.2.1:11480/");
     // the phone's own server
     assert.equal((await server({ settings: { type: "Ready" }, baseUrl: "http://192.0.2.9:11480/" }).getState("streaming_server")).baseUrl, "http://127.0.0.1:11480/");
+});
+
+test("no offers over the board, and no seasonal look unless it's chosen", async () => {
+    const ctx = { profile: { auth: 1, settings: { interfaceTheme: null, volume: 50 } }, events: { modal: { type: "Loading" } }, remoteConfig: { notifications: [{ id: "deal" }], experiments: { a: 1 } }, notifications: { items: 2 } };
+    const core = keepServerAddress({ getState: async () => ctx });
+    assert.deepEqual(await core.getState("ctx"), { profile: { auth: 1, settings: { interfaceTheme: "blueberry", volume: 50 } }, events: { modal: { type: "Ready", content: null } }, remoteConfig: { notifications: [], experiments: { a: 1 } }, notifications: { items: 2 } });
+    assert.equal(ctx.remoteConfig.notifications.length, 1);
+    assert.equal(calm({ profile: { settings: { interfaceTheme: "night" } } }).profile.settings.interfaceTheme, "night");
+    assert.equal(calm(null), null);
 });
 
 test("Stremio's usual server address becomes ours, any other stays", async () => {

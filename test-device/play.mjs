@@ -99,6 +99,9 @@ try {
         return said.slice(at);
     };
 
+    // plain, also when Stremio dresses up, and nothing pops up over the board
+    const look = JSON.parse(await run("core.getState('ctx').then((c) => JSON.stringify([document.documentElement.hasAttribute('data-seasonal'), c.profile.settings.interfaceTheme, c.events?.modal?.content ?? null, c.remoteConfig?.notifications?.length ?? 0]))"));
+    check(JSON.stringify(look) === '[false,"blueberry",null,0]', `no seasonal look and no offers: ${JSON.stringify(look)}`);
     // the setting is there
     await run("location.hash='#/settings/enhanced/player', 1");
     await sleep(4000);

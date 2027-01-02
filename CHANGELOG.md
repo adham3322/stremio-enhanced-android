@@ -2,6 +2,13 @@
 
 All notable changes to this project are listed here. Versions follow [SemVer](https://semver.org); the release notes on GitHub carry the details.
 
+## 0.3.7-upscaler.9 (2027-01-02)
+
+Changed:
+
+- No more pop-ups over the board: Stremio's offers and announcements are left out.
+- No more seasonal look: Stremio keeps its plain colors at Christmas, New Year, Halloween and so on.
+
 ## 0.3.7-upscaler.8 (2027-01-02)
 
 Fixed:

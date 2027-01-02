@@ -20,7 +20,7 @@ const src = new URL("src", import.meta.url).pathname;
 const names = new Map();
 for (const file of walk(src).filter((f) => /\.(ts|css)$/.test(f))) {
     const text = readFileSync(file, "utf8");
-    const found = [...text.matchAll(/\[class\*="([^"$]+)"/g), ...text.matchAll(/\[data-row="([^"$]+)"/g)];
+    const found = [...text.matchAll(/\[class\*="([^"$]+)"/g), ...text.matchAll(/\[data-row="([^"$]+)"/g), ...text.matchAll(/PLAIN_THEME = ("[^"]+")/g)];
     // the pictures of its buttons
     if (file.endsWith("player.ts")) found.push(...text.matchAll(/"(M\d[\d.]* [^"]+)"/g));
     for (const [, name] of found) names.set(name, (names.get(name) ?? new Set()).add(file.slice(src.length + 1)));

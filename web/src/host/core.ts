@@ -5,6 +5,20 @@ import { log } from "../log";
 import { prefs, setPref } from "./prefs";
 import { tidy } from "../subtitleList";
 
+const PLAIN_THEME = "blueberry";
+
+/** What Stremio's page gets to see of the account: without offers that pop up over the board, and with its plain look unless another one
+ *  was chosen. On its own, Stremio dresses up for Christmas, Halloween and so on. */
+export function calm(state: any): any {
+    const settings = state?.profile?.settings;
+    return state && {
+        ...state,
+        ...(state.events && { events: { ...state.events, modal: { type: "Ready", content: null } } }),
+        ...(state.remoteConfig && { remoteConfig: { ...state.remoteConfig, notifications: [] } }),
+        ...(settings && { profile: { ...state.profile, settings: { ...settings, interfaceTheme: settings.interfaceTheme ?? PLAIN_THEME } } }),
+    };
+}
+
 const patched = new WeakSet<object>();
 
 export function keepServerAddress(core: any): any {
@@ -14,6 +28,7 @@ export function keepServerAddress(core: any): any {
     core.getState = async (model: string) => {
         const state = await getState.call(core, model);
         if (model === "player") return tidy(state);
+        if (model === "ctx") return calm(state);
         const address = state?.selected?.transportUrl;
         if (model !== "streaming_server" || !address) return state;
         // our own server says it's at the phone's network address, but answers only on this device
